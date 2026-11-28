@@ -9,6 +9,10 @@ let lastSavedSettings = '', searchController, visibleLimit = 50, pollTimer;
 const getCache = new Map(), pendingGets = new Map();
 let activePreset='', selectedPlanId=0, detailJob=null, lastAppliedFilters=null, discoveryApplied=null;
 let detailSequence=0, detailHistory=[];
+let companyCategory='all', expandedSelected=false;
+const companyMedia=matchMedia('(max-width:650px)');
+companyMedia.addEventListener('change',()=>{if(state)renderCompanies();});
+const industryNames=['AI 与大模型','互联网大厂','电商与生活','游戏','内容与媒体','金融科技','云与企业服务','手机与硬件','汽车与机器人','教育与服务'];
 const noteDrafts=new Map();
 const workflowLabels={new:'未处理',researching:'待研究',applied:'已投递',interviewing:'面试中',closed:'已结束'};
 
@@ -66,6 +70,7 @@ function updateTemplateState(){
   const selected=activePreset==='reverse'?'preset-security':!rules.length?'preset-all':Object.keys(patterns).find(id=>rules.length===1&&rules[0].field==='title'&&rules[0].kind==='include'&&rules[0].pattern===patterns[id]);
   document.querySelectorAll('.preset-line button').forEach(button=>button.setAttribute('aria-pressed',String(button.id===selected)));
   const descriptions={'preset-security':'逆向与客户端安全，自动排除物流等同名职位。','preset-ai':'大模型、算法、机器学习和智能体相关职位。','preset-engineering':'开发、测试、架构与软件工程相关职位。','preset-product':'产品、设计、交互与用户体验相关职位。','preset-all':'全部职位，可按关键词或城市缩小范围。'};
+  $('preset-label').hidden=selected==='preset-all';
   $('preset-label').textContent=selected?descriptions[selected]:'已按关键词细化筛选条件';
 }
 function readRules() {
@@ -84,42 +89,56 @@ async function saveSettings(filters=currentFilters()) {
   await run;
   if(revision===settingsRevision)settings = {...settings,...snapshot};
 }
+function visibleCompanies(category=companyCategory){
+  const all=[...new Set(state.groups.flatMap(g=>g.companies))];
+  const base=category==='selected'?settings.companies:category==='all'?all:state.groups[Number(category)]?.companies||[];
+  const query=$('company-search').value.trim().toLowerCase();
+  return base.filter(c=>c.toLowerCase().includes(query)&&($('show-unavailable').checked||companyWebsites(c).length||category==='selected'));
+}
 function renderCompanies() {
-  const expanded = new Map([...$('company-groups').querySelectorAll('details')].map(d=>[d.querySelector('summary').textContent,d.open]));
-  const focused = document.activeElement;
-  const focusKey = focused?.dataset.company ? ['company',focused.dataset.company] : focused?.dataset.group !== undefined ? ['group',focused.dataset.group] : null;
-  const query = $('company-search').value.trim().toLowerCase();
-  $('selected-count').textContent = `${settings.companies.length} 家已选`;
-  const groups = state.groups.map((group,i)=>{
-    const companies = group.companies.filter(c=>c.toLowerCase().includes(query)&&(query||$('show-unavailable').checked||companyWebsites(c).length||settings.companies.includes(c)));
-    if (!companies.length) return '';
-    const chips = companies.map(c=>`<button class="chip ${companyWebsites(c).length?'':'company-unavailable'}" data-company="${escapeHTML(c)}" aria-pressed="${settings.companies.includes(c)}">${escapeHTML(c)}${companyWebsites(c).length?'':'<small>官网待接入</small>'}</button>`).join('');
-    const groupButton = `<button class="text-button" data-group="${i}" aria-label="切换${escapeHTML(group.name)}全部公司">${group.companies.every(c=>settings.companies.includes(c))?'清空':'全选'}</button>`;
-    if (i>1 && !query) return `<details class="company-group" ${group.companies.some(c=>settings.companies.includes(c))?'open':''}><summary>${escapeHTML(group.name)} · ${companies.length} 家</summary><div class="inline group-name">${groupButton}</div><div class="chips">${chips}</div></details>`;
-    return `<div class="company-group"><div class="group-name">${escapeHTML(group.name)} ${groupButton}</div><div class="chips">${chips}</div></div>`;
-  });
-  $('company-groups').innerHTML = (query ? groups.join('') : groups.slice(0,2).join('')+`<details class="more-groups"><summary>更多行业与公司</summary>${groups.slice(2).join('')}</details>`) || '<p class="muted">没有找到这家公司，试试其他名称。</p>';
-  $('company-groups').querySelectorAll('details').forEach(d=>{const key=d.querySelector('summary').textContent;if(expanded.has(key))d.open=expanded.get(key);});
-  if(focusKey)[...$('company-groups').querySelectorAll('button')].find(b=>b.dataset[focusKey[0]]===focusKey[1])?.focus({preventScroll:true});
+  const focused=document.activeElement;
+  const focusCompany=focused?.dataset.company;
+  const focusArea=focused?.closest('#selected-companies')?'selected-companies':'company-groups';
+  const focusCategory=focused?.dataset.category;
+  const query=$('company-search').value.trim();
+  const unavailableCount=settings.companies.filter(c=>!companyWebsites(c).length).length;
+  $('selected-count').textContent=`已选 ${settings.companies.length} 家${unavailableCount?` · ${unavailableCount} 家待接入`:''}`;
+  const selectedLimit=companyMedia.matches?4:8;
+  const selected=expandedSelected?settings.companies:settings.companies.slice(0,selectedLimit);
+  $('selected-companies').innerHTML=settings.companies.length?selected.map(c=>`<button class="selected-company" data-company="${escapeHTML(c)}" aria-label="移除意向公司 ${escapeHTML(c)}">${escapeHTML(c)} <span aria-hidden="true">×</span></button>`).join('')+(settings.companies.length>selectedLimit?`<button class="text-button" id="show-all-selected" aria-expanded="${expandedSelected}">${expandedSelected?'收起':`还有 ${settings.companies.length-selectedLimit} 家 ↓`}</button>`:''):'<p class="company-selection-empty">选择意向公司，对应招聘官网会自动关联。</p>';
+  $('show-unavailable').closest('label').hidden=companyCategory==='selected';
+  const categories=[['all','全部公司'],['selected','已选公司'],...state.groups.map((g,i)=>[String(i),industryNames[i]||g.name])];
+  $('company-categories').innerHTML=categories.map(([key,name])=>`<button class="company-category" data-category="${key}" aria-pressed="${companyCategory===key}">${escapeHTML(name)}<span>${visibleCompanies(key).length}</span></button>`).join('');
+  const companies=visibleCompanies();
+  $('company-list-caption').textContent=(query?`“${query}”的搜索结果`:categories.find(([key])=>key===companyCategory)?.[1]||'全部公司')+` · ${companies.length} 家`;
+  $('select-category').hidden=!companies.length;
+  const allSelected=companies.length&&companies.every(c=>settings.companies.includes(c));
+  $('select-category').textContent=query?(allSelected?'取消搜索结果':'全选搜索结果'):(allSelected?'清空该分类':'全选该分类');
+  $('company-groups').innerHTML=companies.length?companies.map(c=>{
+    const count=companyWebsites(c).length, selected=settings.companies.includes(c);
+    return `<button class="company-option ${count?'':'company-unavailable'}" data-company="${escapeHTML(c)}" aria-pressed="${selected}"><span class="company-option-check" aria-hidden="true">${selected?'✓':''}</span><span class="company-option-copy"><strong>${escapeHTML(c)}</strong><small>${count?`${count} 个招聘入口`:'官网待接入'}</small></span></button>`;
+  }).join(''):'<div class="company-list-empty">'+(companyCategory==='selected'?'还没有选择意向公司。':'没有符合条件的公司，试试其他名称或分类。')+'</div>';
+  if(focusCompany){const matches=[...$(focusArea).querySelectorAll('[data-company]')];(matches.find(b=>b.dataset.company===focusCompany)||$('company-groups').querySelector(`[data-company="${CSS.escape(focusCompany)}"]`)||$('company-search')).focus({preventScroll:true});}
+  if(focusCategory!==undefined)$('company-categories').querySelector(`[data-category="${focusCategory}"]`)?.focus({preventScroll:true});
   renderScopeSummary();
 }
 function renderChannels() {
   syncSources();
   const websites=state.sources.filter(s=>settings.sources.includes(s.id)&&s.companies.length);
   const unavailable=settings.companies.filter(c=>!companyWebsites(c).length);
-  $('company-source-status').innerHTML=!settings.companies.length?'选择公司后，会自动关联可用官网。':unavailable.length?`${escapeHTML(unavailable.join('、'))}暂无可用官网。<button class="text-button" data-view="sources">连接招聘平台补充 ↗</button>`:`已自动关联 ${websites.length} 个官网。<button class="text-button" data-view="sources">查看网站与账号 ↗</button>`;
+  $('company-source-status').innerHTML=!settings.companies.length?'选择公司后，会自动关联可用官网。':unavailable.length?`${escapeHTML(unavailable.slice(0,2).join('、'))}${unavailable.length>2?`等 ${unavailable.length} 家`:''}官网待接入。<button class="text-button" data-view="sources">连接招聘平台补充 ↗</button>`:`已自动关联 ${websites.length} 个官网。<button class="text-button" data-view="sources">查看网站与账号 ↗</button>`;
   renderScopeSummary();
 }
 function renderScopeSummary() {
   const companies=settings.companies;
-  const names=companies.slice(0,3).join('、');
-  $('scope-summary').textContent=companies.length?`${names}${companies.length>3?`等 ${companies.length} 家公司`:''} · 已关联 ${settings.sources.length} 个网站`:'先选几家想去的公司';
+
+  $('scope-summary').textContent=companies.length?`已关联 ${settings.sources.length} 个招聘网站`:'从下方分类中添加意向公司';
 }
 function setScopeCollapsed(collapsed) {
   $('scope-options').hidden=collapsed;
   $('scope-summary').hidden=!collapsed;
   $('toggle-scope').setAttribute('aria-expanded',String(!collapsed));
-  $('toggle-scope').textContent=collapsed?'修改选择 ↓':'收起选择 ↑';
+  $('toggle-scope').textContent=collapsed?'调整意向公司 ↓':'收起公司列表 ↑';
 }
 $('toggle-scope').onclick=()=>{
   const collapsed=!$('scope-options').hidden;
@@ -144,15 +163,34 @@ function addRule(rule={field:'title',kind:'include',pattern:'',ignore_case:true,
   };
   row.querySelector('.rule-remove').onclick=()=>{row.remove();useCustomRules();updateFilterStatus();}; $('rules').append(row);
 }
+function renderActiveFilters(){
+  const applied=discoveryApplied;
+  if(view!=='search'||!applied){$('active-filters').hidden=true;return;}
+  const items=[];
+  for(const [key,id,label] of [['recruitment_type','recruitment-type','类型'],['recruitment_season','recruitment-season','批次'],['education','education','学历'],['experience','experience','经验']]){
+    if(applied[key]){const option=[...$(id).options].find(o=>o.value===applied[key]);items.push([key,`${label}：${option?.textContent||applied[key]}`]);}
+  }
+  if(applied.city)items.push(['city','地点：'+applied.city]);
+  if(applied.query)items.push(['query','关键词：'+applied.query]);
+  if(applied.preset==='reverse')items.push(['direction','逆向岗位']);
+  else if(applied.rules?.length)items.push(['direction',`岗位关键词 ${applied.rules.length} 项`]);
+  $('active-filters').hidden=!items.length;
+  $('active-filters').innerHTML='<span>已应用</span>'+items.map(([key,label])=>`<button class="applied-filter" data-clear-filter="${key}" aria-label="移除${escapeHTML(label)}">${escapeHTML(label)} <span aria-hidden="true">×</span></button>`).join('');
+}
+async function clearAppliedFilter(key){
+  if(key==='direction'){$('rules').replaceChildren();useCustomRules();return applyImmediate(['rules','preset','match_categories']);}
+  const ids={recruitment_type:'recruitment-type',recruitment_season:'recruitment-season',education:'education',experience:'experience',city:'city',query:'query'};
+  if(!ids[key])return;$(ids[key]).value='';return applyImmediate([key]);
+}
 function renderResults() {
-  renderCoverage();
+  renderCoverage();renderActiveFilters();
   let jobs = rejected ? [...result.rejected,...(result.category_excluded||[])] : result.jobs;
   if ((view==='favorites'?$('favorites-sort'):$('sort')).value==='company') jobs=[...jobs].sort((a,b)=>a.company.localeCompare(b.company,'zh-CN'));
   $('result-count').textContent=jobs.length;
   $('result-summary').textContent = `${rejected?'被排除':'匹配'} ${jobs.length} 个职位${result.rejected.length+(result.category_excluded_count||0)?` · 已排除 ${result.rejected.length+(result.category_excluded_count||0)} 个`:''}`;
   $('query-hint').textContent=result.query_hint||'';
   if (view!=='favorites'&&(!settings.companies.length || !settings.sources.length)) {
-    $('results').innerHTML=settings.companies.length?'<div class="empty"><h3>这组公司暂时没有可用网站</h3><p>可以换一家已接入的公司，或连接招聘平台补充职位。已暂停的网站也可在账号页恢复。</p><button class="outline" data-view="sources">查看网站与账号</button></div>':'<div class="empty"><h3>先选几家想去的公司</h3><p>展开“想去的公司”即可选择，官网会自动关联。</p><button class="outline" id="choose-companies">选择公司</button></div>'; return;
+    $('results').innerHTML=settings.companies.length?'<div class="empty"><h3>这组公司暂时没有可用网站</h3><p>可以换一家已接入的公司，或连接招聘平台补充职位。已暂停的网站也可在账号页恢复。</p><button class="outline" data-view="sources">查看网站与账号</button></div>':'<div class="empty"><h3>先设置意向公司</h3><p>点击“调整意向公司”，按行业分类选择，官网会自动关联。</p><button class="outline" id="choose-companies">选择公司</button></div>'; return;
   }
   if (!jobs.length && view==='favorites') {
     $('results').innerHTML='<div class="empty"><h3>'+($('favorites-query').value?'收藏中没有匹配结果':'还没有收藏职位')+'</h3><p>收藏独立于发现页的公司与求职条件。</p><button class="outline" data-view="search">去发现职位</button></div>';return;
@@ -258,7 +296,7 @@ async function changeView(next) {
   $('refresh').hidden=!['search','sources'].includes(view);
   const favorite=view==='favorites';
   $('search-view').classList.toggle('favorites-mode',favorite);
-  for(const selector of ['.plan-bar','.scope','.collection-options','#search-form','.daily-filters','.rules-panel','#coverage','#show-rejected','#sort'])document.querySelector(selector).hidden=favorite;
+  for(const selector of ['.plan-bar','.scope','.collection-options','#search-form','.daily-filters','.result-utility','.rules-panel','#active-filters','#coverage','#show-rejected','#sort'])document.querySelector(selector).hidden=favorite;
   $('favorites-form').hidden=!favorite;
   $('results-title').firstChild.textContent=favorite?'已收藏职位 ':'职位结果 ';
   rejected=false;$('show-rejected').setAttribute('aria-pressed','false');$('show-rejected').textContent='查看被排除职位';
@@ -315,7 +353,10 @@ async function toggleSource(id) {
 document.addEventListener('click',async event=>{
   const button=event.target.closest('button');if(!button||!state)return;
   try {
+    if(button.dataset.clearFilter)return await clearAppliedFilter(button.dataset.clearFilter);
     if(button.dataset.view)return await changeView(button.dataset.view);
+    if(button.dataset.category!==undefined){companyCategory=button.dataset.category;renderCompanies();return;}
+    if(button.id==='show-all-selected'){expandedSelected=!expandedSelected;renderCompanies();$('show-all-selected')?.focus({preventScroll:true});return;}
     if(button.dataset.similarJob)return await openDetail(button.dataset.similarJob,{recommended:true});
     if(button.id==='retry-similar')return await renderSimilar(detailJob.id,detailSequence);
     if(button.id==='choose-companies'){setScopeCollapsed(false);$('company-search').focus();return;}
@@ -332,7 +373,8 @@ document.addEventListener('click',async event=>{
     if(button.dataset.deleteSub){await api('subscriptions/delete',{id:Number(button.dataset.deleteSub)});await loadState();notify('订阅已删除');}
   }catch(error){showError(error.message);button.disabled=false;}
 });
-$('company-search').oninput=renderCompanies;
+$('company-search').oninput=()=>{companyCategory='all';renderCompanies();};
+$('select-category').onclick=async()=>{const cs=visibleCompanies();settings.companies=cs.every(c=>settings.companies.includes(c))?settings.companies.filter(c=>!cs.includes(c)):[...new Set([...settings.companies,...cs])];settings.source_mode='auto';renderCompanies();renderChannels();await applyImmediate(['companies','sources','source_mode','disabled_sources','platform_sources']);};
 $('show-unavailable').onchange=renderCompanies;
 for(const [id,key] of [['recruitment-type','recruitment_type'],['recruitment-season','recruitment_season'],['education','education'],['experience','experience'],['include-unspecified','include_unspecified']])$(id).onchange=()=>applyImmediate([key]);
 $('use-recommended-sources').onclick=async()=>{settings.source_mode='auto';settings.disabled_sources=[];syncSources();renderChannels();renderSources();await saveSettings({...settings});notify('已恢复自动关联官网');};

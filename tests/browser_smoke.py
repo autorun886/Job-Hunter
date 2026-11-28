@@ -62,6 +62,13 @@ def main():
                 page.locator('#recruitment-season').select_option('autumn')
                 page.wait_for_function("() => !document.querySelector('#preview-rules').disabled")
                 assert '秋招' in page.locator('#results').inner_text()
+                assert page.locator('[data-clear-filter="recruitment_type"]').is_visible()
+                page.locator('[data-clear-filter="recruitment_season"]').click()
+                page.wait_for_function("() => !document.querySelector('#preview-rules').disabled")
+                assert page.locator('#recruitment-type').input_value()=='campus'
+                assert page.locator('#recruitment-season').input_value()==''
+                page.locator('#recruitment-season').select_option('autumn')
+                page.wait_for_function("() => !document.querySelector('#preview-rules').disabled")
                 page.locator('#recruitment-type').select_option('intern')
                 page.wait_for_function("() => document.querySelectorAll('.job-row').length===0")
                 page.locator('#recruitment-season').select_option('')
@@ -108,16 +115,25 @@ def main():
                 assert page.locator('#city').input_value() == ''
                 assert page.locator('#query').input_value() == ''
                 assert page.locator('.job-row').count() == 2
-                # Re-rendering company selection preserves expansion and keyboard focus.
-                page.locator('.more-groups > summary').click()
-                company = page.locator('[data-company="DeepSeek"]').first
+                # Industry navigation does not alter company selection or lose focus.
+                assert page.locator('#scope-title').inner_text()=='意向公司'
+                selected_before=store.settings()['companies']
+                page.locator('[data-category="0"]').click()
+                assert store.settings()['companies']==selected_before
+                company=page.locator('#company-groups [data-company="DeepSeek"]')
                 company.click()
                 page.wait_for_function("() => !document.querySelector('#preview-rules').disabled")
-                assert page.locator('.more-groups').evaluate('(el) => el.open')
-                assert company.evaluate('(el) => el === document.activeElement')
+                assert page.locator('[data-category="0"]').get_attribute('aria-pressed')=='true'
+                assert company.evaluate('(el)=>el===document.activeElement')
                 company.click()
                 page.wait_for_function("() => document.querySelectorAll('.job-row').length===2")
-                page.locator('.more-groups > summary').click()
+                page.locator('#company-search').fill('腾讯')
+                assert page.locator('[data-category="all"]').get_attribute('aria-pressed')=='true'
+                assert page.locator('#company-groups [data-company="腾讯"]').count()==1
+                page.locator('#company-search').fill('')
+                page.locator('[data-category="selected"]').click()
+                assert page.locator('#company-groups [data-company]').count()==2
+                page.locator('[data-category="all"]').click()
                 assert not page.locator('.collection-options').evaluate('(el) => el.open')
                 page.get_by_role("button", name="＋ 添加关键词条件", exact=True).click()
                 page.get_by_role("textbox", name="条件关键词", exact=True).fill("python")
@@ -197,12 +213,14 @@ def main():
                 assert page.locator('#detail-workflow').input_value()=='applied'
                 page.get_by_role('button',name='恢复显示',exact=True).click()
                 page.locator('#show-ignored').uncheck()
+                page.locator('#save-options').evaluate('(el)=>el.open=true')
                 page.locator('#plan-name').fill('测试Python方案')
                 page.get_by_role('button',name='保存条件',exact=True).click()
                 page.wait_for_function("() => document.querySelector('#saved-plan').value!==''")
                 page.reload()
                 page.get_by_role('button',name='测试数据 · Python 大模型工程师',exact=True).wait_for()
                 assert page.locator('#saved-plan').input_value()!=''
+                page.locator('#save-options').evaluate('(el)=>el.open=true')
                 page.locator("#subscription-name").fill("测试订阅")
                 page.get_by_role("button", name="订阅这组条件", exact=True).click()
                 page.wait_for_function("() => document.querySelector('#subscription-name').value===''")
@@ -235,10 +253,10 @@ def main():
                 page.wait_for_function("() => document.querySelectorAll('.job-row').length===50")
                 page.locator('#load-more').click()
                 assert page.locator('.job-row').count() == 100
-                page.get_by_role("button", name="清空", exact=True).first.click()
-                page.get_by_role("heading",name="先选几家想去的公司", exact=True).wait_for()
+                page.locator('#clear-companies').click()
+                page.get_by_role("heading",name="先设置意向公司", exact=True).wait_for()
                 page.reload()
-                page.get_by_role("heading",name="先选几家想去的公司", exact=True).wait_for()
+                page.get_by_role("heading",name="先设置意向公司", exact=True).wait_for()
                 assert store.settings()["companies"] == []
                 page.locator('.nav[data-view="sources"]').click()
                 page.get_by_role("heading",name="网站与账号",exact=True).wait_for()

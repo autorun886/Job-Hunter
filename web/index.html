@@ -22,38 +22,43 @@
   <div id="error" role="alert" hidden></div>
   <section id="search-view">
     <form id="search-form"><div class="searchbox"><span aria-hidden="true">⌕</span><label class="sr-only" for="query">职位或技能关键词</label><input id="query" placeholder="想找什么工作？例如：后端、产品经理、逆向"><button id="search-submit" class="primary" type="submit">搜索职位</button></div><div class="search-actions"><span>搜索已保存的职位，随时可获取最新信息。</span><button id="collect-search" class="text-button" type="button">到官网搜这个词 ↗</button></div></form>
-    <section class="plan-bar" aria-label="保存的求职条件"><label for="saved-plan">保存的条件</label><select id="saved-plan"><option value="">当前条件</option></select><input id="plan-name" aria-label="条件名称" placeholder="例如：北京 · 本科 · 后端"><button id="save-plan" class="outline">保存条件</button><button id="update-plan" class="text-button" disabled>更新所选</button><button id="delete-plan" class="text-button" disabled>删除</button></section>
-    <section class="scope" aria-labelledby="scope-title">
-      <div class="section-head"><h2 id="scope-title">想去的公司 <span id="selected-count"></span></h2><button id="toggle-scope" class="text-button" aria-expanded="true" aria-controls="scope-options">收起选择 ↑</button></div>
+
+    <section class="scope company-picker" aria-labelledby="scope-title">
+      <div class="section-head"><div class="company-heading"><h2 id="scope-title">意向公司</h2><span id="selected-count"></span></div><button id="toggle-scope" class="outline" aria-expanded="true" aria-controls="scope-options">收起公司列表 ↑</button></div>
+      <div id="selected-companies" class="selected-companies" aria-label="已选意向公司"></div>
       <p id="scope-summary" class="scope-summary" hidden></p>
       <div id="scope-options">
-      <div class="scope-tools"><label class="sr-only" for="company-search">查找公司</label><input id="company-search" placeholder="查找公司…"><button class="text-button" id="all-companies">选择已支持的公司</button><button class="text-button" id="clear-companies">清空</button><label class="company-availability"><input id="show-unavailable" type="checkbox">显示尚未接入的公司</label></div>
-      <div id="company-groups"></div>
-      <div id="company-source-status" class="company-source-status" role="status"></div>
+        <div class="company-search-tools"><label class="sr-only" for="company-search">搜索公司名称</label><input id="company-search" type="search" placeholder="搜索公司名称，例如：小米、DeepSeek"><label class="company-availability"><input id="show-unavailable" type="checkbox">包括待接入公司</label></div>
+        <nav id="company-categories" class="company-categories" aria-label="公司行业分类"></nav>
+        <div class="company-list-heading"><span id="company-list-caption"></span><button id="select-category" class="text-button">选择当前分类</button></div>
+        <div id="company-groups" class="company-grid" aria-label="可选公司"></div>
+        <div class="company-picker-footer"><div id="company-source-status" class="company-source-status" role="status"></div><div class="company-selection-actions"><button class="text-button" id="all-companies">选择全部已接入公司</button><button class="text-button" id="clear-companies">清空意向公司</button></div></div>
       </div>
     </section>
-    <div class="workbench">
-      <section class="results-panel" aria-labelledby="results-title">
-        <form id="favorites-form" hidden><label for="favorites-query">搜索我的收藏</label><div class="searchbox"><input id="favorites-query" placeholder="职位、公司或技能"><button class="primary" type="submit">搜索收藏</button></div><label class="favorites-sort">排序<select id="favorites-sort"><option value="recent">最新发现</option><option value="company">按公司</option></select></label></form>
-        <p id="filter-status" class="filter-status" role="status" hidden></p>
-        <div id="coverage" class="coverage" aria-live="polite"></div>
-        <div class="daily-filters"><label><input id="only-new" type="checkbox">只看未读新增</label><label><input id="show-ignored" type="checkbox">包含已忽略</label><label for="workflow-filter">处理状态</label><select id="workflow-filter"><option value="">全部状态</option><option value="new">未处理</option><option value="researching">待研究</option><option value="applied">已投递</option><option value="interviewing">面试中</option><option value="closed">已结束</option></select><button id="reset-filters" class="text-button" type="button">重置筛选</button></div>
-        <div class="section-head result-heading"><h2 id="results-title">职位结果 <span id="result-count">—</span></h2><div class="inline"><button id="show-rejected" class="text-button" aria-pressed="false">查看被排除职位</button><label class="sr-only" for="sort">排序</label><select id="sort"><option value="relevance">相关度优先</option><option value="recent">最新发现</option><option value="company">按公司</option></select></div></div>
-        <p id="query-hint" class="muted" aria-live="polite"></p>
-        <p id="result-summary" class="muted" aria-live="polite"></p>
-        <div id="results" aria-live="polite"><div class="empty"><h3>正在加载工作区…</h3></div></div>
-      </section>
-      <aside class="rules-panel" aria-labelledby="rules-title">
-        <div class="section-head"><h2 id="rules-title">求职条件</h2></div>
+      <section class="rules-panel filters-panel" aria-labelledby="rules-title">
+        <div class="section-head"><h2 id="rules-title">职位筛选</h2><button id="reset-filters" class="text-button" type="button">重置筛选</button></div>
         <div class="job-filters"><label for="recruitment-type">招聘类型<select id="recruitment-type"><option value="">全部类型</option><option value="social">社招</option><option value="campus">校招</option><option value="intern">实习</option><option value="unspecified">未注明类型</option></select></label><label for="recruitment-season">招聘批次<select id="recruitment-season"><option value="">全部批次</option><option value="autumn">秋招</option><option value="spring">春招</option><option value="unspecified">未注明批次</option></select></label><label class="location-filter" for="city">工作地点<input id="city" list="city-options" placeholder="不限地点，例如北京、上海"></label><datalist id="city-options"><option value="北京"><option value="上海"><option value="深圳"><option value="杭州"><option value="广州"><option value="成都"><option value="武汉"><option value="南京"><option value="远程"></datalist>
         <label for="education">学历要求<select id="education"><option value="">全部学历</option><option value="any">不限学历</option><option value="associate_or_below">大专及以下</option><option value="bachelor">本科</option><option value="master">硕士</option><option value="doctor">博士</option><option value="unspecified">未注明学历</option></select></label>
         <label for="experience">经验要求<select id="experience"><option value="">全部经验</option><option value="any">经验不限</option><option value="entry">应届 / 实习</option><option value="junior">1–3年</option><option value="mid">3–5年</option><option value="senior">5–10年</option><option value="expert">10年以上</option><option value="unspecified">未注明经验</option></select></label>
         <label class="unspecified-option"><input id="include-unspecified" type="checkbox">保留未注明学历或经验的职位</label></div>
         <div class="preset-line" role="group" aria-label="岗位方向"><span>岗位方向</span><button class="text-button" id="preset-all">全部职位</button><button class="text-button" id="preset-engineering">软件研发</button><button class="text-button" id="preset-ai">AI / 大模型</button><button class="text-button" id="preset-product">产品与设计</button><button class="text-button" id="preset-security">逆向岗位</button></div>
         <label class="mode-label">逆向匹配范围<select id="match-scope" disabled><option value="all">全部相关匹配</option><option value="core">仅标题或技术要求</option></select></label><p id="preset-label" class="muted"></p>
-        <details class="advanced-filters"><summary>包含、排除关键词</summary><label class="mode-label">条件组合<select id="rule-mode"><option value="all">所有条件都满足</option><option value="any">满足任一条件</option></select></label><div id="rules"></div><button id="add-rule" class="outline full">＋ 添加关键词条件</button></details>
-        <button id="preview-rules" class="primary full">应用筛选</button><div class="subscribe-block"><h3>有新职位时提醒我</h3><p class="muted">保存当前公司和求职条件，提醒后续发现的匹配职位。</p><label class="sr-only" for="subscription-name">订阅名称</label><input id="subscription-name" placeholder="例如：北京后端岗位"><button id="subscribe" class="outline full">订阅这组条件</button></div>
-      </aside>
+
+        <p id="filter-status" class="filter-status" role="status" hidden></p><div class="filter-bottom"><details class="advanced-filters"><summary>包含、排除关键词</summary><label class="mode-label">条件组合<select id="rule-mode"><option value="all">所有条件都满足</option><option value="any">满足任一条件</option></select></label><div id="rules"></div><button id="add-rule" class="outline full">＋ 添加关键词条件</button></details><div class="filter-actions"><span class="filter-manual-hint">地点与关键词修改后，点击应用。</span><button id="preview-rules" class="primary">应用筛选</button></div></div><details id="save-options" class="save-options"><summary>保存条件与订阅提醒</summary><div class="save-options-body">    <section class="plan-bar" aria-label="保存的求职条件"><label for="saved-plan">保存的条件</label><select id="saved-plan"><option value="">当前条件</option></select><input id="plan-name" aria-label="条件名称" placeholder="例如：北京 · 本科 · 后端"><button id="save-plan" class="outline">保存条件</button><button id="update-plan" class="text-button" disabled>更新所选</button><button id="delete-plan" class="text-button" disabled>删除</button></section><div class="subscribe-block"><h3>有新职位时提醒我</h3><p class="muted">保存当前公司和求职条件，提醒后续发现的匹配职位。</p><label class="sr-only" for="subscription-name">订阅名称</label><input id="subscription-name" placeholder="例如：北京后端岗位"><button id="subscribe" class="outline full">订阅这组条件</button></div></div></details>
+      </section>
+    <div id="active-filters" class="active-filters" aria-label="已应用的筛选条件" hidden></div>
+    <div class="workbench">
+      <section class="results-panel" aria-labelledby="results-title">
+        <form id="favorites-form" hidden><label for="favorites-query">搜索我的收藏</label><div class="searchbox"><input id="favorites-query" placeholder="职位、公司或技能"><button class="primary" type="submit">搜索收藏</button></div><label class="favorites-sort">排序<select id="favorites-sort"><option value="recent">最新发现</option><option value="company">按公司</option></select></label></form>
+
+        <div class="result-utility"><div id="coverage" class="coverage" aria-live="polite"></div>
+        <div class="daily-filters"><label><input id="only-new" type="checkbox">只看未读新增</label><label><input id="show-ignored" type="checkbox">包含已忽略</label><label for="workflow-filter">处理状态</label><select id="workflow-filter"><option value="">全部状态</option><option value="new">未处理</option><option value="researching">待研究</option><option value="applied">已投递</option><option value="interviewing">面试中</option><option value="closed">已结束</option></select></div></div>
+        <div class="section-head result-heading"><h2 id="results-title">职位结果 <span id="result-count">—</span></h2><div class="inline"><button id="show-rejected" class="text-button" aria-pressed="false">查看被排除职位</button><label class="sr-only" for="sort">排序</label><select id="sort"><option value="relevance">相关度优先</option><option value="recent">最新发现</option><option value="company">按公司</option></select></div></div>
+        <p id="query-hint" class="muted" aria-live="polite"></p>
+        <p id="result-summary" class="muted" aria-live="polite"></p>
+        <div id="results" aria-live="polite"><div class="empty"><h3>正在加载工作区…</h3></div></div>
+      </section>
+
     </div>
   </section>
   <section id="sources-view" hidden><div class="section-head"><h2>网站与账号</h2><button id="use-recommended-sources" class="outline">恢复自动关联官网</button></div><p class="source-intro">选公司后自动使用对应官网。这里只需连接招聘平台账号，或暂停不想使用的网站。</p><div id="source-list"></div><section class="settings-block"><h2>后台更新</h2><label><input id="auto-refresh" type="checkbox"> 定时获取最新职位</label><label>更新间隔（分钟）<input id="interval" type="number" min="5" max="10080"></label><button id="save-schedule" class="primary">保存设置</button><p class="muted">程序运行期间执行；休眠或退出后暂停。</p></section><details class="collection-options"><summary>高级更新设置</summary><div class="collection-settings"><label for="collection-keywords">官网搜索词（可选）</label><input id="collection-keywords" placeholder="留空获取默认列表；多个词用逗号分隔"><span>仅用于更新官网职位，地点、学历、经验在“发现职位”中筛选。</span></div></details><h2>最近任务</h2><div id="run-list"></div></section>
