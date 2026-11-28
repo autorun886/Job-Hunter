@@ -98,6 +98,44 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(task['status'],'error')
         self.assertEqual(self.client.search(companies=['字节跳动'],sources=['bytedance'])['total'],1)
 
+    def test_verified_empty_collection_retains_existing_jobs(self):
+        self.store.ingest('bytedance',[job()])
+        with patch('src.tasks.collect',return_value=[]),patch('src.tasks.browser_launch',return_value=MagicMock()):
+            submission=self.client.collect(companies=['字节跳动'],sources=['bytedance'])
+            task=self.client.wait(submission['tasks'][0]['task_id'],timeout=4)
+        self.assertEqual(task['status'],'success')
+        self.assertEqual(task['count'],0)
+        self.assertEqual(self.client.search(companies=['字节跳动'],sources=['bytedance'])['total'],1)
+
+    def test_public_challenge_is_reported_with_a_working_action(self):
+        self.store.set_source('bytedance','needs_login','出现人工验证')
+        plan=self.client.plan(companies=['字节跳动'],sources=['bytedance'])
+        self.assertEqual(plan['sources'][0]['readiness'],'login_required')
+        actions=[a for a in plan['next_actions'] if a['type']=='open_source']
+        self.assertEqual(actions[0]['source'],'bytedance')
+
+    def test_browser_queue_is_bounded_and_can_be_cancelled(self):
+        entered=set();two_entered=threading.Event();release=threading.Event();lock=threading.Lock()
+        def collector(page,source,companies,enabled,**options):
+            with lock:
+                entered.add(source['id'])
+                if len(entered)==2:two_entered.set()
+            release.wait(6)
+            return [job(company=source.get('company') or source['companies'][0])]
+        ids=['bytedance','deepseek','minimax']
+        try:
+            with patch('src.tasks.collect',side_effect=collector),patch('src.tasks.browser_launch',return_value=MagicMock()):
+                submissions=self.client.collect(companies=['字节跳动','DeepSeek','MiniMax'],sources=ids)['tasks']
+                self.assertTrue(two_entered.wait(5))
+                waiting=next(t for t in submissions if t['source'] not in entered)
+                self.client.cancel(waiting['task_id'])
+                self.assertEqual(self.client.wait(waiting['task_id'],timeout=4)['status'],'stopped')
+                self.assertEqual(len(entered),2)
+                release.set()
+                for task in submissions:
+                    if task!=waiting:self.assertEqual(self.client.wait(task['task_id'],timeout=4)['status'],'success')
+        finally:release.set()
+
     def test_streaming_cancel_and_resume_preserve_session_and_checkpoint(self):
         entered=threading.Event()
         first=job();second=job('two')

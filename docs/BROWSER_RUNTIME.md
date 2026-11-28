@@ -40,4 +40,4 @@ python tests/browser_smoke.py
 
 浏览器验证记录实际语言、时区、屏幕、视口、DPR 和原生 UA 到被 Git 忽略的 `artifacts/browser-environment.json`，并验证可见挑战暂停、隐藏组件和普通职位文本不误判、HTTP 429 停止，以及原有列表、翻页、详情与续跑流程。
 
-实现位于 `src/adapters.py` 和 `src/tasks.py`。原生上下文参数说明：[Playwright Browser.new_context](https://playwright.dev/python/docs/api/class-browser#browser-new-context)。
+浏览器公共配置位于 `src/adapters/base.py`，调度位于 `src/tasks.py`，各来源采集器位于 `src/adapters/`。原生上下文参数说明：[Playwright Browser.new_context](https://playwright.dev/python/docs/api/class-browser#browser-new-context)。

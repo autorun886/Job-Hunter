@@ -15,7 +15,7 @@ def source_readiness(store, tasks):
             readiness='not_implemented'
         elif row['status'] in {'running','waiting_login'}:
             readiness=row['status']
-        elif source['login'] and (not saved or row['status']=='needs_login'):
+        elif row['status']=='needs_login' or (source['login'] and not saved):
             readiness='login_required'
         elif row['status']=='error':
             readiness='network_blocked' if last.get('error_code')=='NETWORK_ACCESS_DENIED' else 'error'
@@ -37,7 +37,10 @@ def explain_search(result, coverage, sources):
         code=codes[ready]
         warnings.append({'code':code,'source':source['id'],'task_id':source.get('last_task_id'),'message':source.get('message') or {'AUTH_REQUIRED':'账号持有人需要登录','SOURCE_NOT_IMPLEMENTED':'来源尚未接入'}.get(code,'任务进行中')})
         if ready=='login_required':
-            actions.append({'type':'owner_login','method':'POST','path':f"/api/v1/sources/{source['id']}/login",'body':{},'requires_user':True})
+            if source['login']:
+                actions.append({'type':'owner_login','method':'POST','path':f"/api/v1/sources/{source['id']}/login",'body':{},'requires_user':True})
+            else:
+                actions.append({'type':'open_source','source':source['id'],'url':source['url'],'requires_user':True,'message':'请先核对原站的验证提示，再手动刷新该来源'})
         elif ready in {'running','waiting_login'} and source.get('last_task_id'):
             actions.append({'type':'poll_task','method':'GET','path':f"/api/v1/collections/{source['last_task_id']}",'requires_user':False})
         elif ready=='network_blocked':

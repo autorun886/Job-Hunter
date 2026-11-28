@@ -29,6 +29,7 @@ class Tasks:
         self.active = {}
         self.lock = threading.Lock()
         self.stop = threading.Event()
+        self.browser_slots = threading.BoundedSemaphore(2)
 
     def enabled(self, source, settings=None):
         settings = self.store.settings() if settings is None else settings
@@ -136,9 +137,15 @@ class Tasks:
             self.store.save_checkpoint(run,sid,checkpoint)
             self.store.notify(list(pending_new),evaluate)
         browser = None
+        slot_acquired = False
         try:
             if not login and source['login'] and not self.sessions.path(sid).exists():
                 raise AuthRequired('请先连接账号，再刷新该来源')
+            while not self.browser_slots.acquire(timeout=.3):
+                if self.stop.is_set() or self.active[sid]['cancel'].is_set():
+                    raise CollectionStopped('等待浏览器期间任务已取消')
+                self.store.progress_run(run,sid,'等待其他来源释放浏览器，已排队')
+            slot_acquired = True
             from playwright.sync_api import sync_playwright
             with sync_playwright() as p:
                 browser = browser_launch(p, headless=not login)
@@ -172,8 +179,6 @@ class Tasks:
                 jobs = collect(page, source, selected, enabled, keywords=keywords, progress=lambda message,count:self.store.progress_run(run,sid,message,count),on_batch=publish,resume=resume,detail_cache=detail_cache)
                 if not enabled():
                     raise CollectionStopped("来源或公司已取消，任务停止")
-                if not jobs:
-                    raise RuntimeError("本轮没有选中公司的职位；保留历史数据")
                 snapshots = self.store.directory / "snapshots" / sid
                 snapshots.mkdir(parents=True, exist_ok=True)
                 (snapshots / f'{run}.json').write_text(json.dumps({"collected_at": now(), "source": sid, "jobs": jobs}, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -181,7 +186,7 @@ class Tasks:
                     check_auth(page, source)
                     self.sessions.save(sid, context.storage_state(indexed_db=True))
                 publish(jobs,'complete')
-                terms = '、'.join(keywords) if keywords else '默认列表'
+                terms = '公开列表；关键词仅选择待补充详情' if source['adapter']=='moka' and keywords else '公开列表；关键词在本地筛选' if source['adapter']=='didi' and keywords else '、'.join(keywords) if keywords else '默认列表'
                 full=sum(j.get('description_kind')=='full' for j in jobs)
                 message = f"已更新 {len(jobs)} 条职位，新增 {len(pending_new)} 条，完整详情 {full} 条；范围：{terms}；列表已渐进保存，未做全量下架判断"
                 self.store.set_source(sid, "idle", message, success=True, scope=self.scope(source, selected, keywords))
@@ -214,6 +219,8 @@ class Tasks:
             self.store.set_source(sid, "error", message)
             self.store.finish_run(run, "error", message, error_code=error_code)
         finally:
+            if slot_acquired:
+                self.browser_slots.release()
             with self.lock:
                 task = self.active.pop(sid, None)
                 if task and task.get('disconnect'):
