@@ -79,6 +79,26 @@ def fetch(page,source,number,keyword,state):
         def parse(r):
             return normalize(source,r,r.get('id'),r.get('name'),root+'/job-detail.html?'+urlencode({'id':r.get('id'),'lang':'zh'}),
                              r.get('description'),r.get('requirement'),names(r.get('workPlaceNameList')),names([r.get('firstDepName'),r.get('productName')]),plain(r.get('reqEducationName')),plain(r.get('reqWorkYearsName')))
+    elif kind=='xiaomi':
+        payload=request_json(page,root+'/website/api/agent/searchJobPage',params={'keyword':keyword,'cityZhNames':'','pageSize':20,'pageNum':number,'type':source['recruitment_code']})
+        if payload.get('code')!=0:raise RuntimeError('小米来源未返回有效职位列表')
+        data=payload.get('data') or {};rows=data.get('list');total=data.get('total')
+        def parse(r):
+            url=r.get('url') or ''
+            if urlsplit(url).hostname not in {'xiaomi.jobs.f.mioffice.cn','hr.xiaomi.com'}:raise RuntimeError('小米职位链接域名已变化')
+            job=normalize(source,r,r.get('jobPostId') or r.get('id'),r.get('title'),url,r.get('description'),r.get('requirement'),names(r.get('cityZhNames')),plain(r.get('levelOneDeptName')))
+            job['recruitment_type']={1:'social',2:'campus',3:'intern'}.get(r.get('type'),'')
+            return job
+    elif kind=='xiaohongshu':
+        body={'positionName':keyword,'pageNum':number,'pageSize':20,'recruitType':source['recruitment_type']}
+        if source.get('job_projects'):body['jobProjects']=source['job_projects']
+        payload=request_json(page,root+'/websiterecruit/position/pageQueryPosition',body=body)
+        if payload.get('statusCode')!=200 or payload.get('success') is False:raise RuntimeError('小红书来源未返回有效职位列表')
+        data=payload.get('data') or {};rows=data.get('list');total=data.get('total')
+        def parse(r):
+            identity=r.get('positionId');job=normalize(source,r,identity,r.get('positionName'),root+'/'+source['recruitment_type']+'/position/'+str(identity),r.get('duty'),r.get('qualification'),plain(r.get('workplace')),plain(r.get('jobType') or r.get('subDirectionName')))
+            job.update(recruitment_type=source['recruitment_type'],recruitment_label=source.get('recruitment_label') or plain(r.get('jobProjectName')))
+            return job
     elif kind=='jd':
         rows=request_json(page,root+'/web/job/job_list',form={'pageIndex':number,'pageSize':20,'workCityJson':'[]','jobTypeJson':'[]','depTypeJson':'[]','jobSearch':keyword},allow_list=True)
         total=None

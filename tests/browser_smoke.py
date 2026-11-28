@@ -23,8 +23,8 @@ def main():
         store = Store(directory)
         store.save_settings({**DEFAULTS, "auto_refresh": False})
         store.ingest("deepseek", [
-            {"external_id": "fixture-1", "company": "DeepSeek", "title": "测试数据 · Python 大模型工程师", "location": "杭州", "education":"本科", "experience":"3-5年", "department": "研究平台", "description": "测试数据，不是真实招聘。Python\n大模型训练与平台研发", "url": "https://example.test/job/1"},
-            {"external_id": "fixture-2", "company": "DeepSeek", "title": "测试数据 · 产品经理", "location": "北京", "description": "测试数据，不是真实招聘。产品规划", "url": "https://example.test/job/2"},
+            {"external_id": "fixture-1", "company": "DeepSeek", "title": "测试数据 · Python 大模型工程师", "location": "杭州", "education":"本科", "experience":"3-5年", "recruitment_type":"campus", "recruitment_label":"2027秋季校园招聘", "department": "研究平台", "description": "测试数据，不是真实招聘。Python\n大模型训练与平台研发", "url": "https://example.test/job/1"},
+            {"external_id": "fixture-2", "company": "DeepSeek", "title": "测试数据 · 产品经理", "recruitment_type":"intern", "location": "北京", "description": "测试数据，不是真实招聘。产品规划", "url": "https://example.test/job/2"},
         ])
         store.ingest('tencent',[{'external_id':'similar-fixture','company':'腾讯','title':'测试数据 · Python 大模型研究员','location':'深圳','education':'本科','description':'测试数据，不是真实招聘。Python 大模型训练与平台研发。任职要求：Python、大模型、算法研究。','url':'https://example.test/similar'}])
         tasks = Tasks(store)
@@ -57,6 +57,18 @@ def main():
                 page.wait_for_function("() => document.querySelectorAll('.job-row').length===2")
                 page.locator('#reset-filters').click()
                 page.wait_for_function("() => !document.querySelector('#preview-rules').disabled")
+                page.locator('#recruitment-type').select_option('campus')
+                page.wait_for_function("() => document.querySelectorAll('.job-row').length===1")
+                page.locator('#recruitment-season').select_option('autumn')
+                page.wait_for_function("() => !document.querySelector('#preview-rules').disabled")
+                assert '秋招' in page.locator('#results').inner_text()
+                page.locator('#recruitment-type').select_option('intern')
+                page.wait_for_function("() => document.querySelectorAll('.job-row').length===0")
+                page.locator('#recruitment-season').select_option('')
+                page.wait_for_function("() => document.querySelectorAll('.job-row').length===1")
+                assert '产品经理' in page.locator('#results').inner_text()
+                page.locator('#reset-filters').click()
+                page.wait_for_function("() => document.querySelectorAll('.job-row').length===2")
                 # Immediate sorting must not submit pending manual keyword edits.
                 page.locator('#query').fill('不应自动提交的关键词')
                 page.locator('#sort').select_option('company')

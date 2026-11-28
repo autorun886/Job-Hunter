@@ -57,7 +57,7 @@ class SearchCache:
 
     def search(self, filters):
         revision = self.store.job_revision()
-        keys=['companies','sources','query','effective_query','city','education','experience','include_unspecified','rules','mode','favorite','preset','match_categories','exclude_ignored','only_new','since','workflow_status','sort']
+        keys=['companies','sources','query','effective_query','city','education','experience','include_unspecified','recruitment_type','recruitment_season','rules','mode','favorite','preset','match_categories','exclude_ignored','only_new','since','workflow_status','sort']
         scope = {key: filters.get(key, False if key == 'favorite' else '') for key in keys}
         for key in ['companies', 'sources']:
             scope[key] = sorted(scope[key])

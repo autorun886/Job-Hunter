@@ -54,7 +54,7 @@ class Store:
                   run INTEGER PRIMARY KEY,source TEXT NOT NULL,payload TEXT NOT NULL,updated TEXT NOT NULL);
             """)
             job_columns={r['name'] for r in db.execute('PRAGMA table_info(jobs)')}
-            for name,definition in {'ignored':'INTEGER NOT NULL DEFAULT 0','workflow_status':"TEXT NOT NULL DEFAULT 'new'",'note':"TEXT NOT NULL DEFAULT ''",'seen_at':'TEXT','listing_description':"TEXT NOT NULL DEFAULT ''",'description_kind':"TEXT NOT NULL DEFAULT 'legacy'",'detail_fetched_at':'TEXT'}.items():
+            for name,definition in {'ignored':'INTEGER NOT NULL DEFAULT 0','workflow_status':"TEXT NOT NULL DEFAULT 'new'",'note':"TEXT NOT NULL DEFAULT ''",'seen_at':'TEXT','listing_description':"TEXT NOT NULL DEFAULT ''",'description_kind':"TEXT NOT NULL DEFAULT 'legacy'",'detail_fetched_at':'TEXT', 'recruitment_type':"TEXT NOT NULL DEFAULT ''",'recruitment_season':"TEXT NOT NULL DEFAULT ''",'recruitment_label':"TEXT NOT NULL DEFAULT ''"}.items():
                 if name not in job_columns:
                     db.execute(f'ALTER TABLE jobs ADD COLUMN {name} {definition}')
             if 'plan_id' not in {r['name'] for r in db.execute('PRAGMA table_info(subscriptions)')}:
@@ -144,8 +144,8 @@ class Store:
                 kind=job.get('description_kind','listing')
                 detail_at=job.get('detail_fetched_at') or (stamp if kind=='full' else None)
                 listing=job.get('listing_description',job.get('description','') if kind!='full' else '')
-                db.execute("""INSERT INTO jobs(id,source,external_id,company,title,description,department,location,salary,experience,education,url,first_seen,last_seen,description_kind,detail_fetched_at,listing_description)
-                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(source,external_id) DO UPDATE SET
+                db.execute("""INSERT INTO jobs(id,source,external_id,company,title,description,department,location,salary,experience,education,url,first_seen,last_seen,description_kind,detail_fetched_at,listing_description,recruitment_type,recruitment_season,recruitment_label)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(source,external_id) DO UPDATE SET
                 company=excluded.company,title=excluded.title,
                 description=CASE WHEN excluded.description_kind='full' THEN excluded.description WHEN jobs.description_kind IN ('full','legacy') AND jobs.description<>'' THEN jobs.description ELSE excluded.description END,
                 description_kind=CASE WHEN excluded.description_kind='full' THEN 'full' WHEN jobs.description_kind IN ('full','legacy') AND jobs.description<>'' THEN jobs.description_kind ELSE excluded.description_kind END,
@@ -153,7 +153,10 @@ class Store:
                 listing_description=CASE WHEN excluded.listing_description<>'' THEN excluded.listing_description ELSE jobs.listing_description END,
                 department=excluded.department,
                 location=excluded.location,salary=excluded.salary,experience=excluded.experience,education=excluded.education,
-                url=excluded.url,last_seen=excluded.last_seen,status='在招'""", [identity, source, *values, stamp, stamp,kind,detail_at,listing])
+                recruitment_type=CASE WHEN excluded.recruitment_type<>'' THEN excluded.recruitment_type ELSE jobs.recruitment_type END,
+                recruitment_season=CASE WHEN excluded.recruitment_season<>'' THEN excluded.recruitment_season ELSE jobs.recruitment_season END,
+                recruitment_label=CASE WHEN excluded.recruitment_label<>'' THEN excluded.recruitment_label ELSE jobs.recruitment_label END,
+                url=excluded.url,last_seen=excluded.last_seen,status='在招'""", [identity, source, *values, stamp, stamp,kind,detail_at,listing,job.get('recruitment_type',''),job.get('recruitment_season',''),job.get('recruitment_label','')])
                 if not existed:
                     added.append(identity)
         return added
@@ -208,7 +211,7 @@ class Store:
     def coverage(self, filters):
         companies, sources = filters['companies'], filters['sources']
         counts = {}
-        scoped=self.jobs({**filters,'query':'','effective_query':'','city':'','education':'','experience':'','favorite':False,'only_new':False,'since':'','workflow_status':'','exclude_ignored':False})
+        scoped=self.jobs({**filters,'query':'','effective_query':'','city':'','education':'','experience':'','recruitment_type':'','recruitment_season':'','favorite':False,'only_new':False,'since':'','workflow_status':'','exclude_ignored':False})
         for row in scoped:
             entry=counts.setdefault(row['source'],{'count':0,'missing':0})
             entry['count']+=1;entry['missing']+=int(not row['description'])

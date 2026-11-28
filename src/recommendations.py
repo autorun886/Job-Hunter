@@ -41,7 +41,7 @@ class Recommendations:
 
     def index(self):
         with self.store.connect() as db:
-            rows=[dict(r) for r in db.execute('SELECT id,source,company,title,location,salary,education,experience,url,description,ignored FROM jobs')]
+            rows=[dict(r) for r in db.execute('SELECT id,source,company,title,location,salary,education,experience,url,description,ignored,recruitment_type,recruitment_season,recruitment_label FROM jobs')]
         documents=[];frequency=Counter()
         for row in rows:
             vector=features(row);frequency.update(vector)

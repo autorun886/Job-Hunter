@@ -1,5 +1,6 @@
 """Conservative, explainable education and experience requirements."""
 import re
+from .recruitment import classify, matches as matches_recruitment
 
 EDUCATIONS={'','any','associate_or_below','bachelor','master','doctor','unspecified'}
 EXPERIENCES={'','any','entry','junior','mid','senior','expert','unspecified'}
@@ -45,10 +46,11 @@ def experience(job,section):
 
 def enrich(job):
     section=qualification_text(job)
-    return {**job,'education_requirement':education(job,section),'experience_requirement':experience(job,section)}
+    return {**job,'education_requirement':education(job,section),'experience_requirement':experience(job,section),'recruitment':classify(job)}
 
 
 def matches(job,filters):
+    if not matches_recruitment(job,filters):return False
     for field in ['education','experience']:
         selected=filters.get(field,'')
         if not selected:continue

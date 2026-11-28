@@ -264,7 +264,7 @@ class ExternalAPI:
             if not accepted:
                 raise APIError(409, 'SOURCE_BUSY', '所选来源正在执行其他任务', {'busy':busy})
             return {'tasks': accepted, 'busy': busy, 'poll_after_seconds': 2}, 202
-        match = re.fullmatch(r'/api/v1/sources/([a-z]+)/login(?:/(complete))?', path)
+        match = re.fullmatch(r'/api/v1/sources/([a-z0-9_-]+)/login(?:/(complete))?', path)
         if match:
             source_id, complete = match.groups()
             source = next((s for s in SOURCES if s['id']==source_id), None)
@@ -286,13 +286,16 @@ class ExternalAPI:
 
 
 def openapi():
+    from .recruitment import TYPES, SEASONS
     rule = {'type':'object','required':['field','kind','pattern'],'additionalProperties':False,'properties':{'field':{'type':'string','enum':['all','title','description','company','department','location']},'kind':{'type':'string','enum':['include','exclude']},'pattern':{'type':'string','minLength':1,'maxLength':500},'ignore_case':{'type':'boolean','default':True},'multiline':{'type':'boolean','default':False}}}
     scope = {'companies':{'type':'array','items':{'type':'string','description':'目录中的公司名称或常用别名，如 ByteDance、Tencent、Moonshot'}},'sources':{'type':'array','items':{'type':'string','description':'来源ID或名称；有效ID：'+ '、'.join(s['id'] for s in SOURCES)}}}
     search = {**scope,'query':{'type':'string','maxLength':500},'city':{'type':'string','maxLength':500},'rules':{'type':'array','maxItems':20,'items':rule},'preset':{'type':'string','enum':['reverse']},'mode':{'type':'string','enum':['all','any']},'favorite':{'type':'boolean'},'limit':{'type':'integer','minimum':1,'maximum':200,'default':50},'offset':{'type':'integer','minimum':0,'maximum':10000000,'default':0},'include_rejected':{'type':'boolean','default':False},'include_description':{'type':'boolean','default':False}}
     search['match_categories']={'type':'array','items':{'type':'string','enum':list(CATEGORIES)},'description':'仅用于reverse方案；可排除仅加分或相关安全方向'}
+    search.update({'recruitment_type':{'type':'string','enum':['',*TYPES]},'recruitment_season':{'type':'string','enum':['',*SEASONS]}})
     search.update({'education':{'type':'string','enum':['','any','associate_or_below','bachelor','master','doctor','unspecified']},'experience':{'type':'string','enum':['','any','entry','junior','mid','senior','expert','unspecified']},'include_unspecified':{'type':'boolean','default':False},'source_mode':{'type':'string','enum':['manual','auto'],'default':'manual'},'disabled_sources':{'type':'array','items':{'type':'string'}},'platform_sources':{'type':'array','items':{'type':'string'}}})
     search.update({'plan_id':{'type':'integer','minimum':1},'only_new':{'type':'boolean','default':False,'description':'仅返回尚未标为已读的职位'},'exclude_ignored':{'type':'boolean','default':True},'since':{'type':'string','description':'带时区的ISO首次发现时间下界'},'workflow_status':{'type':'string','enum':['','new','researching','applied','interviewing','closed']},'query_mode':{'type':'string','enum':['smart','literal'],'default':'smart'},'sort':{'type':'string','enum':['relevance','recent','company'],'default':'relevance'},'collection_keywords':{'type':'array','items':{'type':'string'},'maxItems':10}})
     job_properties = {k:{'type':'string'} for k in ['id','source','company','title','description','department','location','salary','experience','education','url','first_seen','last_seen','status']}
+    job_properties['recruitment']={'type':'object','properties':{'type':{'type':'string','enum':list(TYPES)},'type_label':{'type':'string'},'type_origin':{'type':'string'},'season':{'type':'string','enum':list(SEASONS)},'season_label':{'type':'string'},'season_origin':{'type':'string'},'evidence':{'type':'string'}}}
     job_properties.update({'favorite':{'type':'integer','enum':[0,1]},'has_description':{'type':'boolean'},'evidence':{'type':'array','items':{'type':'object','properties':{'field':{'type':'string'},'kind':{'type':'string'},'pattern':{'type':'string'},'matched':{'type':'boolean'},'snippet':{'type':'string'}}}}})
     job_properties.update({'match_category':{'type':'string','enum':list(CATEGORIES)},'match_score':{'type':'integer'},'match_reason':{'type':'string'},'match_snippet':{'type':'string'}})
     task_properties = {'task_id':{'type':'integer'},'source':{'type':'string'},'status':{'type':'string','enum':['running','success','error','needs_login','stopped','interrupted']},'terminal':{'type':'boolean'},'started':{'type':'string'},'ended':{'type':['string','null']},'message':{'type':['string','null']},'count':{'type':'integer'},'error_code':{'type':['string','null']},'request':{'type':'object'}}

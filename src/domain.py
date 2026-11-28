@@ -7,9 +7,11 @@ COMPANY_ALIASES = {'bytedance':'字节跳动','深度求索':'DeepSeek','moonsho
 COMPANY_ALIASES.update({name.casefold():name for name in COMPANIES})
 COMPANY_ALIASES.update({'tencent':'腾讯','stepfun':'阶跃星辰','modelbest':'面壁智能','baichuan':'百川智能','kimi':'月之暗面','01ai':'零一万物'})
 COMPANY_ALIASES.update({'alibaba':'阿里巴巴','aliyun':'阿里云','taotian':'淘天集团','qwen':'阿里通义实验室','meituan':'美团','jd':'京东','netease':'网易','kuaishou':'快手','baidu':'百度'})
+COMPANY_ALIASES.update({'xiaomi':'小米','xiaohongshu':'小红书','rednote':'小红书'})
 SOURCE_ALIASES = {name.casefold():s['id'] for s in SOURCES for name in [s['id'],s['name'],s['name'].replace(' ','')]}
 SOURCE_ALIASES['字节官网']='bytedance'
 BUSINESS_UNITS = {
+    '小米汽车':('小米',r'小米汽车|汽车部|整车|智能驾驶|自动驾驶|智能座舱'),
     '字节Seed':('字节跳动',r'\bSeed\b|字节\s*Seed|豆包大模型团队'),
     '抖音电商':('字节跳动',r'抖音电商'),
     '火山引擎':('字节跳动',r'火山引擎|火山方舟'),

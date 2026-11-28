@@ -389,7 +389,7 @@ h3, .subscribe-block h3 { font-size: 16px; }
   .workbench { display:flex; flex-direction:column; }
   .workbench>.rules-panel { order:-1; }
   .job-filters { grid-template-columns:1fr 1fr; }
-  .job-filters>label:first-child,.job-filters>.unspecified-option { grid-column:1/-1; }
+  .job-filters>.location-filter,.job-filters>.unspecified-option { grid-column:1/-1; }
   .rules-panel>.subscribe-block { margin-top:16px; }
 }
 

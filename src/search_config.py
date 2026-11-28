@@ -7,6 +7,7 @@ from .cache import ResultCache
 from .catalog import COMPANIES, DEFAULTS, REVERSE_RULES, SOURCES
 from .domain import COMPANY_ALIASES, SOURCE_ALIASES, automatic_sources
 from .requirements import EDUCATIONS, EXPERIENCES
+from .recruitment import TYPES, SEASONS
 from .matching import CATEGORIES
 from .rules import evaluate
 
@@ -14,6 +15,7 @@ VALIDATION_CACHE=ResultCache(max_entries=128,max_bytes=256*1024,ttl=600)
 WORKFLOW_STATUSES={'new','researching','applied','interviewing','closed'}
 SEARCH_FIELDS={'companies','sources','query','city','rules','mode','favorite','preset','match_categories','exclude_ignored','only_new','since','workflow_status','query_mode','sort','collection_keywords'}
 SEARCH_FIELDS.update({'source_mode','disabled_sources','platform_sources','education','experience','include_unspecified'})
+SEARCH_FIELDS.update({'recruitment_type','recruitment_season'})
 
 
 def normalize_filters(value):
@@ -37,6 +39,8 @@ def normalize_filters(value):
     if not isinstance(result['source_mode'],str) or result['source_mode'] not in {'manual','auto'}:raise ValueError('来源模式无效')
     if result['source_mode']=='auto':result['sources']=automatic_sources(result['companies'],result['disabled_sources'],result['platform_sources'])
     if any(not isinstance(result[k],str) for k in ['education','experience']) or result['education'] not in EDUCATIONS or result['experience'] not in EXPERIENCES:raise ValueError('学历或经验筛选无效')
+    for field,allowed in [('recruitment_type',TYPES),('recruitment_season',SEASONS)]:
+        if not isinstance(result[field],str) or (result[field] and result[field] not in allowed):raise ValueError('招聘类型或批次筛选无效')
     if type(result['source_ui_version']) is not int or result['source_ui_version'] not in {0,1}:raise ValueError('界面版本无效')
     for field in ['query','city']:
         if not isinstance(result[field],str) or len(result[field])>500:

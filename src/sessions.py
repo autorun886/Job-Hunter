@@ -35,7 +35,7 @@ class SessionStore:
         self.directory.mkdir(parents=True, exist_ok=True)
 
     def path(self, source):
-        if not source.replace("_", "").isalnum():
+        if not source.replace("_", "").replace("-", "").isalnum():
             raise ValueError("来源标识无效")
         return self.directory / f"{source}.bin"
 

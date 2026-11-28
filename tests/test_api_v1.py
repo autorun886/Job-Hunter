@@ -19,6 +19,21 @@ from src.tasks import Tasks
 
 
 class ExternalAPITests(unittest.TestCase):
+    def test_recruitment_filters_plans_and_subscriptions(self):
+        self.store.ingest('deepseek',[
+            {'external_id':'campus','company':'DeepSeek','title':'算法工程师','recruitment_type':'campus','recruitment_label':'2027秋季校园招聘','url':'https://example.test/campus'},
+            {'external_id':'intern','company':'DeepSeek','title':'日常算法实习生','recruitment_type':'intern','url':'https://example.test/intern'},
+        ])
+        filters={'companies':['DeepSeek'],'sources':['deepseek'],'recruitment_type':'campus','recruitment_season':'autumn'}
+        rows=self.client.search(**filters)['jobs'];self.assertEqual(len(rows),1)
+        self.assertEqual(rows[0]['recruitment']['season'],'autumn')
+        self.assertEqual(len(self.client.search(**{**filters,'recruitment_type':'intern'})['jobs']),0)
+        self.assertEqual(len(self.client.search(**{**filters,'recruitment_type':'intern','recruitment_season':''})['jobs']),1)
+        plan=self.client.save_plan('2027秋招',**filters)['plan']
+        self.assertEqual(len(self.client.search(plan_id=plan['id'])['jobs']),1)
+        self.client.subscribe('秋招更新',plan_id=plan['id'])
+        self.assertEqual(self.store.subscriptions()[0]['filters']['recruitment_season'],'autumn')
+
     def test_similar_jobs_endpoint_and_not_found(self):
         self.store.ingest('deepseek',[
             {'external_id':'one','company':'DeepSeek','title':'Python 大模型算法工程师','description':'Python 大模型训练与算法优化','url':'https://example.test/1'},

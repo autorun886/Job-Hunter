@@ -6,6 +6,31 @@ from src.catalog import SOURCES
 
 
 class AdapterTests(unittest.TestCase):
+    def test_xiaomi_type_paging_and_full_job_links(self):
+        page=MagicMock();requests=[]
+        def get(url,params,timeout):
+            requests.append(params)
+            row={'jobPostId':'post-'+str(params['pageNum']),'title':'汽车工程师','cityZhNames':['北京'],'type':3,'description':'职责','requirement':'在校大学生','url':'https://xiaomi.jobs.f.mioffice.cn/index/position/123/detail'}
+            response=MagicMock(status=200,ok=True);response.json.return_value={'code':0,'data':{'list':[row],'total':21}};return response
+        page.request.get.side_effect=get
+        source=next(s for s in SOURCES if s['id']=='xiaomi-intern')
+        jobs=collect(page,source,['小米'],lambda:True)
+        self.assertEqual([r['pageNum'] for r in requests],[1,2])
+        self.assertTrue(all(j['recruitment_type']=='intern' and j['description_kind']=='full' for j in jobs))
+        self.assertEqual(requests[0]['type'],3)
+
+    def test_xiaohongshu_autumn_project_and_valid_empty(self):
+        page=MagicMock();response=MagicMock(status=200,ok=True)
+        response.json.return_value={'statusCode':200,'data':{'list':[{'positionId':1,'positionName':'2027校招工程师','duty':'职责','qualification':'本科','workplace':'上海'}],'total':1}}
+        page.request.post.return_value=response
+        source=next(s for s in SOURCES if s['id']=='xiaohongshu-campus-2027')
+        job=collect(page,source,['小红书'],lambda:True)[0]
+        self.assertEqual(job['recruitment_label'],'2027秋季校园招聘')
+        self.assertEqual(page.request.post.call_args.kwargs['data']['jobProjects'],['campus_autumn_27'])
+        response.json.return_value={'statusCode':200,'data':{'list':[],'total':0}}
+        self.assertEqual(collect(page,source,['小红书'],lambda:True),[])
+        response.json.return_value={'statusCode':200,'data':{}}
+        with self.assertRaises(RuntimeError):collect(page,source,['小红书'],lambda:True)
     def test_unknown_adapter_fails_without_using_another_website(self):
         page=MagicMock()
         with self.assertRaisesRegex(ValueError,'未注册'):

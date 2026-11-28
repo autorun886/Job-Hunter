@@ -49,8 +49,19 @@ SOURCES = [
 ]
 
 DEFAULTS = {"companies": ["DeepSeek", "字节跳动"], "sources": ["deepseek", "bytedance"], "query": "", "city": "", "rules": [], "mode": "all", "interval_minutes": 360, "auto_refresh": True, "collection_keywords": [],'preset':'','match_categories':[],'exclude_ignored':True,'only_new':False,'since':'','workflow_status':'','query_mode':'smart','sort':'relevance'}
+SOURCES.extend([
+    {'id':'xiaomi','name':'小米社招官网','url':'https://hr.xiaomi.com/website/opportunities.html','companies':['小米','小米汽车'],'company':'小米','adapter':'xiaomi','login':False,'recruitment_code':1,'recruitment_type':'social'},
+    {'id':'xiaomi-campus','name':'小米校招官网','url':'https://hr.xiaomi.com/website/opportunities.html','companies':['小米','小米汽车'],'company':'小米','adapter':'xiaomi','login':False,'recruitment_code':2,'recruitment_type':'campus'},
+    {'id':'xiaomi-intern','name':'小米实习官网','url':'https://hr.xiaomi.com/website/opportunities.html','companies':['小米','小米汽车'],'company':'小米','adapter':'xiaomi','login':False,'recruitment_code':3,'recruitment_type':'intern'},
+    {'id':'xiaohongshu','name':'小红书社招官网','url':'https://job.xiaohongshu.com/social/position','companies':['小红书'],'company':'小红书','adapter':'xiaohongshu','login':False,'recruitment_type':'social'},
+    {'id':'xiaohongshu-campus-2027','name':'小红书2027秋招官网','url':'https://job.xiaohongshu.com/campus/position','companies':['小红书'],'company':'小红书','adapter':'xiaohongshu','login':False,'recruitment_type':'campus','recruitment_label':'2027秋季校园招聘','job_projects':['campus_autumn_27']},
+])
 DEFAULTS['active_plan_id']=0
 DEFAULTS.update(source_mode='manual',disabled_sources=[],platform_sources=[],source_ui_version=0,education='',experience='',include_unspecified=False)
+DEFAULTS.update(recruitment_type='',recruitment_season='')
+for source in SOURCES:
+    if source['id']=='agibot':source['recruitment_type']='campus'
+    elif source['id']=='bytedance':source['recruitment_type']='social'
 
 REVERSE_RULES = [
     {"field": "all", "kind": "include", "pattern": r"逆向|反汇编|二进制|Frida|Xposed|Ghidra|\bIDA\b|\bJEB\b|脱壳|客户端安全|移动安全|端安全|反作弊|reverse\s+engineer", "ignore_case": True},

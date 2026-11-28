@@ -5,6 +5,16 @@ from pathlib import Path
 from unittest.mock import patch
 
 from src.credentials import get_api_token
+from src.sessions import SessionStore
+
+
+class SourcePathTests(unittest.TestCase):
+    def test_source_ids_allow_batches_and_reject_paths(self):
+        with tempfile.TemporaryDirectory() as directory:
+            sessions=SessionStore(directory)
+            self.assertEqual(sessions.path('xiaohongshu-campus-2027').name,'xiaohongshu-campus-2027.bin')
+            for value in ['../boss','a/b','a\\b','..','']:
+                with self.assertRaises(ValueError):sessions.path(value)
 
 
 @unittest.skipUnless(os.name=='nt','Windows DPAPI')

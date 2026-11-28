@@ -1,6 +1,6 @@
 # 来源接入与扩展指南
 
-当前有 29 个官方职位来源，另有 BOSS 采集适配器、待接入的猎聘和百度入口。公司目录与来源独立：目录中的其他公司仍需增加适配器。原计划的后续重点包括拼多多、小红书、携程、小米等独立招聘系统，以及百度入口问题的确认。
+当前有 34 个官方职位来源，另有 BOSS 采集适配器、待接入的猎聘和百度入口。公司目录与来源独立：目录中的其他公司仍需增加适配器。原计划的后续重点包括拼多多、携程等独立招聘系统，以及百度入口问题的确认。
 
 ## 已注册来源
 
@@ -35,6 +35,11 @@
 | `taotian` | [淘天集团官网](https://talent.taotian.com/off-campus/position-list) | alibaba | 阿里巴巴 / 淘天集团 |
 | `tongyi` | [阿里通义官网](https://careers-tongyi.alibaba.com/off-campus/position-list) | alibaba | 阿里巴巴 / 阿里通义实验室 |
 | `aidc` | [阿里国际官网](https://aidc-jobs.alibaba.com/zh/off-campus/position-list) | alibaba | 阿里巴巴 / 阿里国际数字商业 |
+| `xiaomi` | [小米社招](https://hr.xiaomi.com/website/opportunities.html) | xiaomi | 小米 / 按职位证据筛选小米汽车 |
+| `xiaomi-campus` | [小米校招](https://hr.xiaomi.com/website/opportunities.html) | xiaomi | 小米 / 小米汽车 |
+| `xiaomi-intern` | [小米实习](https://hr.xiaomi.com/website/opportunities.html) | xiaomi | 小米 / 小米汽车 |
+| `xiaohongshu` | [小红书社招](https://job.xiaohongshu.com/social/position) | xiaohongshu | 小红书 |
+| `xiaohongshu-campus-2027` | [小红书 2027 秋招](https://job.xiaohongshu.com/campus/position) | xiaohongshu | 小红书，2027 秋招项目 |
 | `baidu` | [百度官网（入口待确认）](https://talent.baidu.com/jobs/social) | 待接入 | 百度 / 百度智能云 / 百度文心 |
 | `boss` | [BOSS直聘](https://www.zhipin.com/) | boss | 所选公司 |
 | `liepin` | [猎聘](https://www.liepin.com/) | 待接入 | 所选公司 |
@@ -67,7 +72,7 @@
 
 ## 使用示例
 
-在网页“发现职位”中选择公司和对应渠道，点击刷新。新增来源默认未启用，保留个人原有选择。外部程序也可以直接指定范围：
+在网页“发现职位”选择公司，官网会自动关联，点击“获取最新职位”。可在“网站与账号”单独暂停来源。外部程序也可以直接指定范围：
 
 ```powershell
 python client.py search --companies Tencent --sources tencent --preset reverse --collect --keywords 逆向 --wait 30
@@ -151,3 +156,31 @@ src/adapters/
 原站关键词返回与本地规则匹配含义不同：本地“逆向”方案同时考虑标题、描述和技术关键词，并排除物流等同名干扰。在上述已保存职位中得到 41 条相关、12 条核心匹配。原站关键词零结果也不会清除之前保存的职位。
 
 验证包括阿里门户的匿名请求引导及国际站语言路径、京东公开职位名称与表单分页、快手原站搜索和分页、母公司汇总与子业务隔离。39 项自动化测试和浏览器验证通过。百度入口单独保留为待确认状态，未计入已接入数量。
+
+
+## 第三批实测：招聘类型与批次
+
+2026-11-28，五个新增来源经产品 API `/collections` 发起采集，`/search` 与 `/jobs` 验证。共新增保存 948 条职位，均包含职责和要求；不是官网全量。每个来源每词最多十页，每页二十条。
+
+| 来源 | 本地累计保存 | 类型 | 批次 |
+| --- | ---: | --- | --- |
+| 小米社招 | 200 | 社招 | 按职位明确标注，否则未注明 |
+| 小米校招 | 200 | 校招 | 按职位明确标注，否则未注明 |
+| 小米实习 | 200 | 实习 | 按职位明确标注，否则未注明 |
+| 小红书社招 | 200 | 社招 | 按职位明确标注，否则未注明 |
+| 小红书 2027 秋招 | 148 | 校招，明确实习标题优先标实习 | 秋招 |
+
+小米复用官网公开职位接口，官网脚本明确映射 `type=1/2/3` 为社招、校招、实习，三者分别分页、保存和暂停。原站详情链接可能指向小米飞书 ATS，保留官网给出的稳定岗位链接。
+
+校招入口内明确带“实习”的职位标题优先归入实习。因此本轮按职位类型筛选为社招 400、校招 347、实习 201；按校招和秋招交集筛选为 148。入口数量与类型筛选数量分别表达原始来源与具体职位属性。本轮默认列表中，本地逆向方案命中 20 条。
+
+小红书按 `recruitType` 分页，2027 秋招入口使用官网当前项目 `campus_autumn_27`，项目切换时应重新核对；不据此宣称覆盖所有年份、春招或所有实习项目。列表包含职责与资格要求。校招页曾显示 149 条，实际分页观察去重保存 148 条，数量会随官网更新变化。
+
+`recruitment_type` 可选 `social/campus/intern/unspecified`，`recruitment_season` 可选 `autumn/spring/unspecified`，留空表示不限。API、保存条件和订阅共用分类。响应的 `recruitment` 给出类型、批次及证据来源。优先官网明确字段，其次具体职位标题或专用入口；不因九月抓取就标秋招，不因描述提及带教实习生就把正式岗位标成实习。
+
+```powershell
+python client.py search --companies 小米 小红书 --source-mode auto --recruitment-type intern
+python client.py search --companies 小红书 --source-mode auto --recruitment-type campus --recruitment-season autumn
+```
+
+拼多多社招入口可打开，但本轮正常页面的职位列表请求返回 `400023`，未计入已接入数量。携程已找到国际招聘首页，列表入口仍需进一步确认。这两者未用空列表冒充采集成功。

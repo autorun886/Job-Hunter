@@ -22,6 +22,8 @@ REGISTRY = {
     'netease': collect_enterprise,
     'kuaishou': collect_kuaishou,
     'jd': collect_enterprise,
+    'xiaomi': collect_enterprise,
+    'xiaohongshu': collect_enterprise,
 }
 
 
