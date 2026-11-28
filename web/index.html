@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Job Hunter · 职位工作台</title>
+  <meta name="theme-color" content="#f5c842">
+  <link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script>
+</head>
+<body>
+<aside class="sidebar">
+  <a href="/" class="brand"><span class="brand-mark">J.</span><span>Job Hunter<small>个人职位工作台</small></span></a>
+  <nav aria-label="主导航">
+    <button class="nav active" data-view="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg>发现职位</button>
+    <button class="nav" data-view="favorites"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9Z"/></svg>我的收藏</button>
+    <button class="nav" data-view="subscriptions"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17h14l-2-3V9a5 5 0 0 0-10 0v5Zm5 3h4"/></svg>订阅提醒 <b id="unread"></b></button>
+    <button class="nav" data-view="sources"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v7c0 4 16 4 16 0V5M4 12v7c0 4 16 4 16 0v-7"/></svg>数据来源</button>
+  </nav>
+  <div class="sidebar-note"><span class="dot"></span> 本机工作区<p>数据仅保存在本机</p></div>
+</aside>
+<main>
+  <header class="page-header"><div><p class="breadcrumb">我的工作区 <span>/</span> <span id="crumb">发现职位</span></p><h1 id="page-title">下一份工作，从这里开始。</h1><p id="page-description">选好公司与渠道，让规则帮你缩小范围。</p></div><button id="refresh" class="outline">↻ 更新原站职位</button></header>
+  <div id="error" role="alert" hidden></div>
+  <section id="search-view">
+    <section class="plan-bar" aria-label="保存的搜索方案"><label for="saved-plan">搜索方案</label><select id="saved-plan"><option value="">当前临时搜索</option></select><input id="plan-name" aria-label="方案名称" placeholder="例如：北京核心逆向岗"><button id="save-plan" class="outline">保存新方案</button><button id="update-plan" class="text-button" disabled>更新所选</button><button id="delete-plan" class="text-button" disabled>删除</button></section>
+    <section class="scope" aria-labelledby="scope-title">
+      <div class="section-head"><h2 id="scope-title">关注公司 <span id="selected-count"></span></h2><button id="toggle-scope" class="text-button" aria-expanded="true" aria-controls="scope-options">收起选择 ↑</button></div>
+      <p id="scope-summary" class="scope-summary" hidden></p>
+      <div id="scope-options">
+      <div class="scope-tools"><label class="sr-only" for="company-search">查找公司</label><input id="company-search" placeholder="查找公司…"><button class="text-button" id="all-companies">全选</button><button class="text-button" id="clear-companies">清空</button></div>
+      <div id="company-groups"></div>
+      <div class="channel-line"><strong>数据渠道</strong><div id="source-toggles" class="chips"></div><button class="text-button" data-view="sources">管理连接 ↗</button></div>
+      </div>
+    </section>
+    <details class="collection-options"><summary>采集设置</summary><div class="collection-settings"><label for="collection-keywords">原站采集关键词</label><input id="collection-keywords" placeholder="留空采集默认列表；多个词用逗号分隔"><span>用于“更新原站职位”，与本地筛选条件分别保存。</span></div></details>
+    <div class="workbench">
+      <section class="results-panel" aria-labelledby="results-title">
+        <form id="favorites-form" hidden><label for="favorites-query">搜索我的收藏</label><div class="searchbox"><input id="favorites-query" placeholder="职位、公司或技能"><button class="primary" type="submit">搜索收藏</button></div><label class="favorites-sort">排序<select id="favorites-sort"><option value="recent">最新发现</option><option value="company">按公司</option></select></label></form>
+        <form id="search-form"><div class="searchbox"><span aria-hidden="true">⌕</span><label class="sr-only" for="query">搜索职位关键词</label><input id="query" placeholder="搜索职位、技能或团队"><button id="search-submit" class="primary" type="submit">搜索本地</button></div><div class="filter-line"><label>城市 <input id="city" placeholder="不限城市"></label><button id="collect-search" class="outline" type="button">去原站搜这个词</button></div></form>
+        <p id="filter-status" class="filter-status" role="status" hidden></p>
+        <div id="coverage" class="coverage" aria-live="polite"></div>
+        <div class="daily-filters"><label><input id="only-new" type="checkbox">只看未读新增</label><label><input id="show-ignored" type="checkbox">包含已忽略</label><label for="workflow-filter">处理状态</label><select id="workflow-filter"><option value="">全部状态</option><option value="new">未处理</option><option value="researching">待研究</option><option value="applied">已投递</option><option value="interviewing">面试中</option><option value="closed">已结束</option></select><button id="reset-filters" class="text-button" type="button">重置筛选</button></div>
+        <div class="section-head result-heading"><h2 id="results-title">职位结果 <span id="result-count">—</span></h2><div class="inline"><button id="show-rejected" class="text-button" aria-pressed="false">查看被排除职位</button><label class="sr-only" for="sort">排序</label><select id="sort"><option value="relevance">相关度优先</option><option value="recent">最新发现</option><option value="company">按公司</option></select></div></div>
+        <p id="query-hint" class="muted" aria-live="polite"></p>
+        <p id="result-summary" class="muted" aria-live="polite"></p>
+        <div id="results" aria-live="polite"><div class="empty"><h3>正在加载工作区…</h3></div></div>
+      </section>
+      <aside class="rules-panel" aria-labelledby="rules-title"><div class="section-head"><h2 id="rules-title">筛选方案</h2></div><label class="mode-label">条件组合<select id="rule-mode"><option value="all">所有条件都满足</option><option value="any">满足任一条件</option></select></label><label class="mode-label">逆向匹配范围<select id="match-scope" disabled><option value="all">全部相关匹配</option><option value="core">仅标题或技术要求</option></select></label><p id="preset-label" class="muted"></p><p class="template-help">先选方案，再按需要补充关键词。</p><div id="rules"></div><button id="add-rule" class="outline full">＋ 添加关键词条件</button><div class="preset-line" role="group" aria-label="预设筛选方案"><span>选择方案 · 自动应用</span><button class="text-button" id="preset-security">逆向岗位</button><button class="text-button" id="preset-ai">AI / 大模型</button><button class="text-button" id="preset-engineering">软件研发</button><button class="text-button" id="preset-product">产品与设计</button><button class="text-button" id="preset-all">全部职位</button></div><button id="preview-rules" class="primary full">应用筛选</button><div class="subscribe-block"><h3>留意下一批机会</h3><p class="muted">订阅当前筛选，提醒新职位。</p><label class="sr-only" for="subscription-name">订阅名称</label><input id="subscription-name" placeholder="为这组搜索命名"><button id="subscribe" class="outline full">保存为订阅</button></div></aside>
+    </div>
+  </section>
+  <section id="sources-view" hidden><div class="section-head"><h2>渠道连接与更新</h2><span class="muted">选中不代表已完成接入</span></div><div id="source-list"></div><section class="settings-block"><h2>后台更新</h2><label><input id="auto-refresh" type="checkbox"> 定时更新，并在搜索时更新过期来源</label><label>更新间隔（分钟）<input id="interval" type="number" min="5" max="10080"></label><button id="save-schedule" class="primary">保存设置</button><p class="muted">程序运行期间执行；休眠或退出后暂停，下次启动补跑到期任务。</p></section><h2>最近任务</h2><div id="run-list"></div></section>
+  <section id="subscriptions-view" hidden><h2>已保存的订阅</h2><div id="subscription-list"></div><div class="section-head"><h2>新职位提醒</h2><button id="mark-read" class="text-button">全部标为已读</button></div><div id="notification-list"></div></section>
+  <footer>Job Hunter <span>·</span> 职位信息以原站为准 <span>·</span> <span id="storage-summary">本地存储</span><span>·</span><a href="/api-docs">外部 API</a></footer>
+</main>
+<dialog id="job-dialog"><div class="dialog-top"><span class="tag" id="detail-source"></span><button id="close-detail" class="outline" aria-label="关闭职位详情">关闭 ×</button></div><h2 id="detail-title"></h2><p id="detail-meta" class="muted"></p><div class="detail-apply"><a id="detail-link" class="primary" target="_blank" rel="noopener noreferrer">前往原站查看与投递 ↗</a></div><h3>职位描述</h3><p id="detail-description" class="job-description"></p><section class="job-workflow"><h3>处理记录</h3><label>状态<select id="detail-workflow"><option value="new">未处理</option><option value="researching">待研究</option><option value="applied">已投递</option><option value="interviewing">面试中</option><option value="closed">已结束</option></select></label><label for="detail-note">备注</label><p id="note-draft-status" class="muted" role="status" hidden></p><textarea id="detail-note" maxlength="5000" rows="3" placeholder="自己的研究或投递记录"></textarea><div class="inline"><button id="save-job-state" class="outline">保存记录</button><button id="toggle-ignore" class="text-button">不感兴趣</button></div></section><h3>匹配说明</h3><div id="detail-evidence"></div><p id="detail-time" class="muted"></p></dialog>
+<div id="toast" role="status" hidden></div>
+</body></html>

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Job Hunter · 外部 API</title><link rel="stylesheet" href="/style.css"></head>
+<body><main class="api-document"><a href="/">← 职位工作台</a><h1>外部程序接口</h1><p>外部客户端通过 HTTP 调用搜索、采集与任务状态。默认地址为 <code>http://127.0.0.1:8765/api/v1</code>，仅在本机监听。</p><p><a href="/api/v1/openapi.json">下载 OpenAPI 描述 ↗</a></p>
+<h2>认证</h2><p>请求头使用 <code>Authorization: Bearer TOKEN</code>。令牌与网页会话独立，重启后保留。先启动产品，再在本机终端执行：</p><pre>python server.py --print-api-token</pre><p>也可设置至少24字符的环境变量 <code>JOB_HUNTER_API_TOKEN</code>。认证凭证不会包含在搜索响应中。</p>
+<h2>搜索逆向岗位</h2><pre>POST /api/v1/search
+Authorization: Bearer TOKEN
+Content-Type: application/json
+
+{
+  "companies": ["字节跳动"],
+  "sources": ["bytedance"],
+  "preset": "reverse",
+  "include_rejected": true,
+  "limit": 20,
+  "offset": 0
+}</pre><p>搜索只读本地数据，不隐式采集，也不修改网页筛选。方案匹配标题和描述中的逆向技术词，并排除物流、履约、售后等同名岗位。可自行传入 <code>rules</code> 替代方案。</p>
+<h2>先检查搜索计划</h2><pre>POST /api/v1/search/plan
+{"companies":["ByteDance"],"sources":["字节跳动官网","BOSS直聘"],"preset":"reverse"}</pre><p>返回来源 readiness、可提交的 collection_request 与 next_actions；此操作不会启动采集。搜索结果的 search_status 区分 matches、no_match、no_data，data_status 表达数据可用性。此前失败的来源，CLI 默认跳过；修复环境后用 --retry-failed 显式重试。</p>
+<h2>发起采集并等待</h2><pre>POST /api/v1/collections
+{"companies":["字节跳动"],"sources":["bytedance"],"collection_keywords":["逆向"]}
+
+→ HTTP 202 {"tasks":[{"task_id":123,"source":"bytedance","reused":false}], ...}
+
+GET /api/v1/collections/123</pre><p>任务状态包括 running、success、error、needs_login、stopped、interrupted。以 <code>terminal</code> 判断结束，以 <code>error_code</code> 区分认证、网络与采集失败。多来源请求可能部分接受，未接受的来源列在 <code>busy</code>。同来源相同范围的进行中任务会复用。</p>
+<h2>保存方案与处理职位</h2><pre>POST /api/v1/search-plans
+{"name":"北京核心逆向岗","filters":{"companies":["字节跳动"],"sources":["bytedance"],"preset":"reverse","city":"北京市","match_categories":["direct_title","technical_description"],"only_new":true}}
+
+POST /api/v1/search
+{"plan_id":1}
+
+POST /api/v1/subscriptions
+{"name":"新机会","plan_id":1}
+
+POST /api/v1/jobs/123/state
+{"seen":true,"workflow_status":"applied","note":"已投递，等待回复"}
+
+POST /api/v1/collections/18/cancel  {}
+POST /api/v1/collections/18/resume  {}</pre>
+<p>方案支持 GET 列表及 POST /search-plans/{id}/update、/delete。关联订阅跟随方案更新；删除后保留条件快照。职位支持 favorite、ignored、seen、note 和 new / researching / applied / interviewing / closed 状态。搜索支持 only_new、exclude_ignored、workflow_status、since、sort。only_new 表示尚未读过；默认隐藏已忽略职位。智能关键词识别“逆向岗”；query_mode: literal 使用逐字搜索。</p>
+<p>采集逐页、逐详情写入，运行中可搜索已到达数据。取消保留断点与登录状态，续跑跳过已完成详情；列表尚未完成时重新读取列表。完整详情按刷新间隔复用。详情完整度与最近观察时间不代表官网全量覆盖或确认仍在招聘。</p>
+<h2>其他接口</h2><pre>GET  /api/v1/health                         健康状态，无需令牌
+GET  /api/v1/catalog                        公司目录与筛选方案
+GET  /api/v1/sources                        来源及登录状态
+GET  /api/v1/runtime                        当前服务进程与限制信息
+GET  /api/v1/jobs/{job_id}                   完整职位详情
+POST /api/v1/sources/boss/login             请求账号持有人登录，正文 {}
+POST /api/v1/sources/boss/login/complete    请求核验登录状态，正文 {}</pre>
+<h2>独立客户端</h2><pre>python client.py plan --preset reverse --companies ByteDance --sources 字节跳动官网 BOSS直聘
+python client.py search --preset reverse --companies 字节跳动 --sources bytedance --collect --retry-failed --keywords 逆向 --wait 30
+python client.py task 6 --wait 0</pre><p>客户端只通过产品API读写；本机默认从加密凭证文件读取令牌，也可使用环境变量配置。结果数量、筛选依据、来源覆盖与采集失败会分别返回，零条结果不等于官网无岗位。退出码0：完成，2：来源失败，3：客户端错误，4：任务未结束。</p>
+<h2>分页与字段</h2><p>搜索支持 <code>limit</code>（1–200）、<code>offset</code>、<code>include_description</code> 和 <code>include_rejected</code>。默认返回简短列表，完整描述通过职位详情读取。返回的 <code>revision</code> 变化表示本地职位数据已更新；翻页期间版本变化时，请从第一页重查。</p></main></body></html>

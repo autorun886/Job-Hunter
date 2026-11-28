@@ -1,0 +1,250 @@
+"""Real-browser checks against an isolated temporary database, never personal data."""
+import json
+import sys
+import tempfile
+import threading
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from src.adapters import browser_launch, collect, is_authenticated
+from src.catalog import DEFAULTS
+from src.server import make_handler
+from src.storage import Store
+from src.tasks import Tasks
+from playwright.sync_api import sync_playwright
+
+
+def main():
+    artifacts = Path(__file__).resolve().parents[1] / "artifacts"
+    artifacts.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory() as directory:
+        store = Store(directory)
+        store.save_settings({**DEFAULTS, "auto_refresh": False})
+        store.ingest("deepseek", [
+            {"external_id": "fixture-1", "company": "DeepSeek", "title": "测试数据 · Python 大模型工程师", "location": "杭州", "department": "研究平台", "description": "测试数据，不是真实招聘。Python\n大模型训练与平台研发", "url": "https://example.test/job/1"},
+            {"external_id": "fixture-2", "company": "DeepSeek", "title": "测试数据 · 产品经理", "location": "北京", "description": "测试数据，不是真实招聘。产品规划", "url": "https://example.test/job/2"},
+        ])
+        tasks = Tasks(store)
+        server = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(store, tasks, "test", 0))
+        port = server.server_address[1]
+        server.RequestHandlerClass = make_handler(store, tasks, "test", port)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        errors = []
+        try:
+            with sync_playwright() as p:
+                browser = browser_launch(p, headless=True)
+                page = browser.new_page(viewport={"width": 1440, "height": 1080}, device_scale_factor=1)
+                page.on("pageerror", lambda error: errors.append(str(error)))
+                page.goto(f"http://127.0.0.1:{port}/")
+                page.wait_for_function("() => document.querySelectorAll('.job-row').length>0 || !document.querySelector('#error').hidden")
+                assert page.locator('#error').is_hidden(), page.locator('#error').inner_text()
+                page.get_by_role("button", name="测试数据 · Python 大模型工程师", exact=True).wait_for()
+                assert page.locator(".job-row").count() == 2
+                assert page.locator('#query').bounding_box()['y'] < 450
+                assert page.locator('#rules textarea').count() == 0
+                # Immediate sorting must not submit pending manual keyword edits.
+                page.locator('#query').fill('不应自动提交的关键词')
+                page.locator('#sort').select_option('company')
+                page.wait_for_function("() => !document.querySelector('#preview-rules').disabled")
+                assert page.locator('.job-row').count() == 2
+                assert page.locator('#filter-status').is_visible()
+                assert store.settings()['query'] == ''
+                page.locator('#reset-filters').click()
+                page.wait_for_function("() => !document.querySelector('#preview-rules').disabled")
+                page.locator('#preset-product').click()
+                page.wait_for_function("() => document.querySelectorAll('.job-row').length===1")
+                assert page.locator('#results').inner_text().find('产品经理') >= 0
+                page.locator('#preset-all').click()
+                page.wait_for_function("() => document.querySelectorAll('.job-row').length===2")
+                assert page.locator('#scope-options').is_hidden()
+                assert page.locator('#scope-summary').is_visible()
+                page.reload()
+                page.wait_for_function("() => document.querySelectorAll('.job-row').length===2")
+                assert page.locator('#toggle-scope').get_attribute('aria-expanded') == 'false'
+                page.locator('#toggle-scope').click()
+                assert page.locator('#scope-options').is_visible()
+                # Presets replace existing rules and apply immediately, even on repeat use.
+                for _ in range(2):
+                    page.locator('#preset-ai').click()
+                    page.wait_for_function("() => document.querySelectorAll('.job-row').length===1 && !document.querySelector('#preview-rules').disabled")
+                    assert page.locator('#rules .rule').count() == 1
+                page.locator('#rules .rule-remove').click()
+                assert page.locator('#filter-status').is_visible()
+                page.locator('#preview-rules').click()
+                page.wait_for_function("() => document.querySelectorAll('.job-row').length===2")
+                assert page.locator('#filter-status').is_hidden()
+                page.locator('#city').fill('不存在的城市')
+                page.locator('#query').fill('不存在的关键词')
+                page.locator('#reset-filters').click()
+                page.wait_for_function("() => !document.querySelector('#preview-rules').disabled")
+                assert page.locator('#city').input_value() == ''
+                assert page.locator('#query').input_value() == ''
+                assert page.locator('.job-row').count() == 2
+                # Re-rendering company selection preserves expansion and keyboard focus.
+                page.locator('.more-groups > summary').click()
+                company = page.locator('[data-company="DeepSeek"]').first
+                company.click()
+                page.wait_for_function("() => !document.querySelector('#preview-rules').disabled")
+                assert page.locator('.more-groups').evaluate('(el) => el.open')
+                assert company.evaluate('(el) => el === document.activeElement')
+                company.click()
+                page.wait_for_function("() => document.querySelectorAll('.job-row').length===2")
+                page.locator('.more-groups > summary').click()
+                assert not page.locator('.collection-options').evaluate('(el) => el.open')
+                page.get_by_role("button", name="＋ 添加关键词条件", exact=True).click()
+                page.get_by_role("textbox", name="条件关键词", exact=True).fill("python")
+                assert page.locator('#filter-status').is_visible()
+                # Punctuation is literal text, not a user-authored expression.
+                page.get_by_role('textbox', name='条件关键词', exact=True).fill('Python.*')
+                page.locator('#preview-rules').click()
+                page.wait_for_function("() => document.querySelectorAll('.job-row').length===0")
+                page.get_by_role('textbox', name='条件关键词', exact=True).fill('python')
+                page.get_by_role("button", name="应用筛选", exact=True).click()
+                page.wait_for_function("() => document.querySelectorAll('.job-row').length===1")
+                page.get_by_role("button", name="测试数据 · Python 大模型工程师", exact=True).click()
+                page.locator("#job-dialog").wait_for(state='visible')
+                assert "Python" in page.locator("#detail-evidence").inner_text()
+                page.get_by_role("button", name="关闭职位详情", exact=True).click()
+                page.get_by_role("button", name="收藏测试数据 · Python 大模型工程师", exact=True).click()
+                page.get_by_role("button", name="取消收藏测试数据 · Python 大模型工程师", exact=True).wait_for()
+                page.locator('#query').fill('发现页未提交的关键词')
+                page.locator('.nav[data-view="favorites"]').click()
+                page.wait_for_function("() => document.querySelector('#results').getAttribute('aria-busy')==='false'")
+                page.get_by_role('button', name='测试数据 · Python 大模型工程师', exact=True).wait_for()
+                assert page.locator('#favorites-form').is_visible()
+                assert page.locator('.scope').is_hidden()
+                assert store.settings()['query'] == ''
+                page.locator('.nav[data-view="search"]').click()
+                page.wait_for_function("() => document.querySelector('#results').getAttribute('aria-busy')==='false'")
+                page.get_by_role('button', name='测试数据 · Python 大模型工程师', exact=True).wait_for()
+                assert page.locator('#query').input_value() == '发现页未提交的关键词'
+                assert page.locator('#filter-status').is_visible()
+                page.locator('#query').fill('')
+                page.get_by_role('button',name='测试数据 · Python 大模型工程师',exact=True).click()
+                page.locator('#job-dialog').wait_for(state='visible')
+                page.locator('#detail-workflow').select_option('applied')
+                page.locator('#detail-note').fill('测试投递备注')
+                page.keyboard.press('Escape')
+                page.locator('#job-dialog').wait_for(state='hidden')
+                page.get_by_role('button', name='测试数据 · Python 大模型工程师', exact=True).click()
+                page.locator('#job-dialog').wait_for(state='visible')
+                assert page.locator('#detail-note').input_value() == '测试投递备注'
+                assert page.locator('#detail-workflow').input_value() == 'applied'
+                assert page.locator('#note-draft-status').is_visible()
+                page.get_by_role('button',name='保存记录',exact=True).click()
+                page.wait_for_function("() => document.querySelector('#toast').textContent==='处理记录已保存'")
+                page.get_by_role('button',name='关闭职位详情',exact=True).click()
+                page.locator('#only-new').check()
+                page.wait_for_function("() => document.querySelectorAll('.job-row').length===0")
+                page.locator('#only-new').uncheck()
+                page.wait_for_function("() => document.querySelectorAll('.job-row').length===1")
+                page.get_by_role('button',name='测试数据 · Python 大模型工程师',exact=True).click()
+                page.locator('#job-dialog').wait_for(state='visible')
+                page.get_by_role('button',name='不感兴趣',exact=True).click()
+                page.wait_for_function("() => document.querySelectorAll('.job-row').length===0")
+                page.locator('#show-ignored').check()
+                page.wait_for_function("() => document.querySelectorAll('.job-row').length===1")
+                page.get_by_role('button',name='测试数据 · Python 大模型工程师',exact=True).click()
+                page.locator('#job-dialog').wait_for(state='visible')
+                assert page.locator('#detail-note').input_value()=='测试投递备注'
+                assert page.locator('#detail-workflow').input_value()=='applied'
+                page.get_by_role('button',name='恢复显示',exact=True).click()
+                page.locator('#show-ignored').uncheck()
+                page.locator('#plan-name').fill('测试Python方案')
+                page.get_by_role('button',name='保存新方案',exact=True).click()
+                page.wait_for_function("() => document.querySelector('#saved-plan').value!==''")
+                page.reload()
+                page.get_by_role('button',name='测试数据 · Python 大模型工程师',exact=True).wait_for()
+                assert page.locator('#saved-plan').input_value()!=''
+                page.locator("#subscription-name").fill("测试订阅")
+                page.get_by_role("button", name="保存为订阅", exact=True).click()
+                page.wait_for_function("() => document.querySelector('#subscription-name').value===''")
+                assert store.subscriptions()[0]['plan_id']==int(page.locator('#saved-plan').input_value())
+                page.locator('#query').fill('Python')
+                page.locator('#subscription-name').fill('临时筛选订阅')
+                page.get_by_role('button',name='保存为订阅',exact=True).click()
+                page.wait_for_function("() => document.querySelector('#subscription-name').value===''")
+                assert store.subscriptions()[0]['plan_id'] is None
+                assert store.subscriptions()[0]['filters']['query']=='Python'
+                with store.connect() as db:
+                    db.execute('DELETE FROM subscriptions WHERE plan_id IS NULL')
+                page.locator('#query').fill('')
+                page.get_by_role("button", name="查看被排除职位", exact=True).click()
+                page.get_by_role("button", name="测试数据 · 产品经理", exact=True).wait_for()
+                page.get_by_role("button", name="返回命中职位", exact=True).click()
+                page.evaluate("() => scrollTo(0,0)")
+                page.locator('#toggle-scope').click()
+                assert page.locator('#scope-options').is_hidden()
+                page.locator('#toast').wait_for(state='hidden')
+                page.screenshot(path=str(artifacts / "desktop.png"), full_page=True)
+                for width in [768, 390]:
+                    page.set_viewport_size({"width": width, "height": 900})
+                    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), f"overflow at {width}"
+                    page.screenshot(path=str(artifacts / f"viewport-{width}.png"), full_page=True)
+                page.set_viewport_size({"width": 1440, "height": 1080})
+                page.locator('#toggle-scope').click()
+                store.ingest('deepseek', [dict(external_id=f'large-{i}', company='DeepSeek',title=f'测试数据 · Python {i}',description='测试数据',url=f'https://example.test/{i}') for i in range(120)])
+                page.get_by_role('button', name='应用筛选', exact=True).click()
+                page.wait_for_function("() => document.querySelectorAll('.job-row').length===50")
+                page.locator('#load-more').click()
+                assert page.locator('.job-row').count() == 100
+                page.get_by_role("button", name="清空", exact=True).first.click()
+                page.get_by_text("先圈定你的搜索范围", exact=True).wait_for()
+                page.reload()
+                page.get_by_text("先圈定你的搜索范围", exact=True).wait_for()
+                assert store.settings()["companies"] == []
+                page.locator('.nav[data-view="sources"]').click()
+                page.get_by_text("渠道连接与更新", exact=True).wait_for()
+                page.locator("#interval").fill("30")
+                page.get_by_role("button", name="保存设置", exact=True).click()
+                page.wait_for_function("() => document.querySelector('#toast').textContent==='更新设置已保存'")
+                assert store.settings()["interval_minutes"] == 30
+                page.locator('.nav[data-view="subscriptions"]').click()
+                page.get_by_text("测试订阅", exact=True).wait_for()
+                page.get_by_role("button", name="删除订阅", exact=True).click()
+                page.get_by_text("把一组规则保存下来", exact=True).wait_for()
+                # Exercise adapter parsing in a real browser with deterministic pages.
+                fixture_context = browser.new_context()
+                fixture_page = fixture_context.new_page()
+                fixture_context.route('**/*', lambda route: route.fulfill(content_type='text/html; charset=utf-8', body='<a href="https://fixture.test/#/job/one"><h2>Python工程师</h2><div>研发</div>北京市 杭州市</a><div>职位描述</div><p>Python模型训练</p>'))
+                events=[]
+                parsed = collect(fixture_page, {"id":"deepseek","url":"https://fixture.test/","login":False}, ["DeepSeek"], lambda:True,on_batch=lambda rows,phase:events.append((phase,[dict(r) for r in rows])))
+                assert parsed[0]['title']=='Python工程师'
+                assert parsed[0]['location']=='北京市 杭州市'
+                assert 'Python模型训练' in parsed[0]['description']
+                assert events[0][0]=='listing_complete' and not events[0][1][0]['description']
+                assert events[-1][0]=='detail' and events[-1][1][0]['description_kind']=='full'
+                resumed=collect(fixture_page,{'id':'deepseek','url':'https://fixture.test/','login':False},['DeepSeek'],lambda:True,resume={'listing_complete':True,'jobs':parsed,'completed_details':['one']})
+                assert resumed[0]['description']==parsed[0]['description']
+                fixture_context.unroute('**/*')
+                fixture_context.route('**/*', lambda route: route.fulfill(content_type='text/html; charset=utf-8', body='<a href="https://fixture.test/position/one/detail"><div class="positionItem-title-text">算法工程师</div><div class="positionItem-subTitle"><span>上海</span><span class="infoText-category">研发</span></div><div class="positionItem-jobDesc">Python算法研发</div></a>'))
+                parsed = collect(fixture_page, {"id":"bytedance","url":"https://fixture.test/","login":False}, ["字节跳动"], lambda:True)
+                assert parsed[0]['location']=='上海'
+                assert parsed[0]['description']=='Python算法研发'
+                fixture_context.unroute('**/*')
+                pagination_fixture='''<html><meta charset="utf-8"><body>
+                <a id="job" href="https://fixture.test/position/one/detail"><div class="positionItem-title-text">第一页工程师</div><div class="positionItem-subTitle"><span>上海</span></div><div class="positionItem-jobDesc">岗位职责</div></a>
+                <button class="atsx-pagination-next" onclick="document.querySelector('#job').href='https://fixture.test/position/two/detail';document.querySelector('.positionItem-title-text').textContent='第二页工程师';this.remove()">下一页</button>
+                <div id="overlay" style="position:fixed;inset:0;background:white;z-index:10"><button onclick="document.querySelector('#overlay').remove()">稍后再说</button></div>
+                </body></html>'''
+                fixture_context.route('**/*',lambda route:route.fulfill(content_type='text/html; charset=utf-8',body=pagination_fixture))
+                parsed=collect(fixture_page,{'id':'bytedance','url':'https://fixture.test/','login':False},['字节跳动'],lambda:True)
+                assert [j['title'] for j in parsed]==['第一页工程师','第二页工程师']
+                fixture_page.set_content('<div>请登录</div>')
+                assert not is_authenticated(fixture_page, {'id':'boss'})
+                fixture_page.set_content('<div class="nav-figure"><img src="data:," alt="用户头像"></div>')
+                assert is_authenticated(fixture_page, {'id':'boss'})
+                fixture_page.close()
+                assert not errors, errors
+                browser.close()
+            print(json.dumps({"status": "passed", "checks": ["search", "regex", "evidence", "favorites", "plans", "unread", "ignore/restore", "notes/status", "linked/snapshot subscriptions", "stream/resume", "exclusions", "selection persistence", "schedule", "desktop/tablet/mobile overflow", "console"], "artifacts": str(artifacts)}, ensure_ascii=True))
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join()
+
+
+if __name__ == "__main__":
+    main()
