@@ -23,7 +23,7 @@ def main():
         store = Store(directory)
         store.save_settings({**DEFAULTS, "auto_refresh": False})
         store.ingest("deepseek", [
-            {"external_id": "fixture-1", "company": "DeepSeek", "title": "测试数据 · Python 大模型工程师", "location": "杭州", "department": "研究平台", "description": "测试数据，不是真实招聘。Python\n大模型训练与平台研发", "url": "https://example.test/job/1"},
+            {"external_id": "fixture-1", "company": "DeepSeek", "title": "测试数据 · Python 大模型工程师", "location": "杭州", "education":"本科", "experience":"3-5年", "department": "研究平台", "description": "测试数据，不是真实招聘。Python\n大模型训练与平台研发", "url": "https://example.test/job/1"},
             {"external_id": "fixture-2", "company": "DeepSeek", "title": "测试数据 · 产品经理", "location": "北京", "description": "测试数据，不是真实招聘。产品规划", "url": "https://example.test/job/2"},
         ])
         tasks = Tasks(store)
@@ -45,6 +45,17 @@ def main():
                 assert page.locator(".job-row").count() == 2
                 assert page.locator('#query').bounding_box()['y'] < 450
                 assert page.locator('#rules textarea').count() == 0
+                assert store.settings()['source_mode']=='auto'
+                assert page.locator('#source-toggles').count()==0
+                page.locator('#education').select_option('bachelor')
+                page.wait_for_function("() => document.querySelectorAll('.job-row').length===1")
+                page.locator('#experience').select_option('mid')
+                page.wait_for_function("() => !document.querySelector('#preview-rules').disabled")
+                assert page.locator('.job-row').count()==1
+                page.locator('#include-unspecified').check()
+                page.wait_for_function("() => document.querySelectorAll('.job-row').length===2")
+                page.locator('#reset-filters').click()
+                page.wait_for_function("() => !document.querySelector('#preview-rules').disabled")
                 # Immediate sorting must not submit pending manual keyword edits.
                 page.locator('#query').fill('不应自动提交的关键词')
                 page.locator('#sort').select_option('company')
@@ -71,6 +82,7 @@ def main():
                     page.locator('#preset-ai').click()
                     page.wait_for_function("() => document.querySelectorAll('.job-row').length===1 && !document.querySelector('#preview-rules').disabled")
                     assert page.locator('#rules .rule').count() == 1
+                page.locator('.advanced-filters').evaluate('(e)=>e.open=true')
                 page.locator('#rules .rule-remove').click()
                 assert page.locator('#filter-status').is_visible()
                 page.locator('#preview-rules').click()
@@ -154,18 +166,18 @@ def main():
                 page.get_by_role('button',name='恢复显示',exact=True).click()
                 page.locator('#show-ignored').uncheck()
                 page.locator('#plan-name').fill('测试Python方案')
-                page.get_by_role('button',name='保存新方案',exact=True).click()
+                page.get_by_role('button',name='保存条件',exact=True).click()
                 page.wait_for_function("() => document.querySelector('#saved-plan').value!==''")
                 page.reload()
                 page.get_by_role('button',name='测试数据 · Python 大模型工程师',exact=True).wait_for()
                 assert page.locator('#saved-plan').input_value()!=''
                 page.locator("#subscription-name").fill("测试订阅")
-                page.get_by_role("button", name="保存为订阅", exact=True).click()
+                page.get_by_role("button", name="订阅这组条件", exact=True).click()
                 page.wait_for_function("() => document.querySelector('#subscription-name').value===''")
                 assert store.subscriptions()[0]['plan_id']==int(page.locator('#saved-plan').input_value())
                 page.locator('#query').fill('Python')
                 page.locator('#subscription-name').fill('临时筛选订阅')
-                page.get_by_role('button',name='保存为订阅',exact=True).click()
+                page.get_by_role('button',name='订阅这组条件',exact=True).click()
                 page.wait_for_function("() => document.querySelector('#subscription-name').value===''")
                 assert store.subscriptions()[0]['plan_id'] is None
                 assert store.subscriptions()[0]['filters']['query']=='Python'
@@ -192,12 +204,12 @@ def main():
                 page.locator('#load-more').click()
                 assert page.locator('.job-row').count() == 100
                 page.get_by_role("button", name="清空", exact=True).first.click()
-                page.get_by_text("先圈定你的搜索范围", exact=True).wait_for()
+                page.get_by_role("heading",name="先选几家想去的公司", exact=True).wait_for()
                 page.reload()
-                page.get_by_text("先圈定你的搜索范围", exact=True).wait_for()
+                page.get_by_role("heading",name="先选几家想去的公司", exact=True).wait_for()
                 assert store.settings()["companies"] == []
                 page.locator('.nav[data-view="sources"]').click()
-                page.get_by_text("渠道连接与更新", exact=True).wait_for()
+                page.get_by_role("heading",name="网站与账号",exact=True).wait_for()
                 page.locator("#interval").fill("30")
                 page.get_by_role("button", name="保存设置", exact=True).click()
                 page.wait_for_function("() => document.querySelector('#toast').textContent==='更新设置已保存'")

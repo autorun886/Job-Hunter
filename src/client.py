@@ -76,6 +76,10 @@ def main():
     parser.add_argument('--query')
     parser.add_argument('--plan-id', type=int)
     parser.add_argument('--city')
+    parser.add_argument('--education', choices=['any','associate_or_below','bachelor','master','doctor','unspecified'])
+    parser.add_argument('--experience', choices=['any','entry','junior','mid','senior','expert','unspecified'])
+    parser.add_argument('--include-unspecified', action='store_true', default=None)
+    parser.add_argument('--source-mode', choices=['manual','auto'])
     parser.add_argument('--only-new', action='store_true', default=None)
     parser.add_argument('--include-ignored', action='store_true', default=None)
     parser.add_argument('--workflow-status', choices=['new','researching','applied','interviewing','closed'])
@@ -106,7 +110,7 @@ def main():
     filters = {k:v for k,v in {'companies':args.companies,'sources':args.sources,'query':args.query,'preset':args.preset,'limit':args.limit,'offset':args.offset,'include_rejected':args.include_rejected}.items() if v is not None}
     if args.match_categories is not None:
         filters['match_categories']=args.match_categories
-    for key in ('plan_id','city','only_new','workflow_status','query_mode','sort','since'):
+    for key in ('plan_id','city','education','experience','include_unspecified','source_mode','only_new','workflow_status','query_mode','sort','since'):
         if getattr(args,key) is not None:
             filters[key]=getattr(args,key)
     if args.include_ignored:

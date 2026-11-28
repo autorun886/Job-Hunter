@@ -23,7 +23,7 @@ Content-Type: application/json
 
 GET /api/v1/collections/123</pre><p>任务状态包括 running、success、error、needs_login、stopped、interrupted。以 <code>terminal</code> 判断结束，以 <code>error_code</code> 区分认证、网络与采集失败。多来源请求可能部分接受，未接受的来源列在 <code>busy</code>。同来源相同范围的进行中任务会复用。</p>
 <h2>保存方案与处理职位</h2><pre>POST /api/v1/search-plans
-{"name":"北京核心逆向岗","filters":{"companies":["字节跳动"],"sources":["bytedance"],"preset":"reverse","city":"北京市","match_categories":["direct_title","technical_description"],"only_new":true}}
+{"name":"北京核心逆向岗","filters":{"companies":["字节跳动"],"source_mode":"auto","preset":"reverse","city":"北京市","education":"bachelor","experience":"mid","include_unspecified":false,"match_categories":["direct_title","technical_description"],"only_new":true}}
 
 POST /api/v1/search
 {"plan_id":1}

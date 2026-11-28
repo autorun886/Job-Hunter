@@ -17,6 +17,7 @@ from .cache import ResultCache, SearchCache
 from .api_v1 import APIError, ExternalAPI
 from .credentials import get_api_token
 from .search_config import normalize_filters as validate_filters, portable_filters
+from .domain import automatic_sources
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -112,7 +113,7 @@ def make_handler(store, tasks, token, port, api_token=None):
                     runs = [dict(r) for r in db.execute("SELECT * FROM runs ORDER BY id DESC LIMIT 30")]
                     for run in runs:
                         run['request'] = json.loads(run.get('request') or '{}')
-                return self.send_json({"token": token, "reverse_rules": REVERSE_RULES, "revision": store.job_revision(), "groups": [{"name": name, "companies": names.split("|")} for name, names in GROUPS], "sources": [{**s, **states[s["id"]], "count": counts.get(s["id"], 0), "session_saved": tasks.sessions.path(s["id"]).exists()} for s in SOURCES], "settings": {**DEFAULTS, **store.settings()}, "total": total, "runs": runs,'plans':store.plans(), "subscriptions": store.subscriptions(), "notifications": store.notifications()}, conditional=True)
+                return self.send_json({"token": token, "company_sources": {c:automatic_sources([c]) for c in COMPANIES}, "reverse_rules": REVERSE_RULES, "revision": store.job_revision(), "groups": [{"name": name, "companies": names.split("|")} for name, names in GROUPS], "sources": [{**s, **states[s["id"]], "count": counts.get(s["id"], 0), "session_saved": tasks.sessions.path(s["id"]).exists()} for s in SOURCES], "settings": {**DEFAULTS, **store.settings()}, "total": total, "runs": runs,'plans':store.plans(), "subscriptions": store.subscriptions(), "notifications": store.notifications()}, conditional=True)
             if path=='/api/search-plans' or path.startswith('/api/jobs/') or path in {'/api/subscriptions','/api/notifications'}:
                 try:
                     payload,status=external.get(path.replace('/api/','/api/v1/',1))

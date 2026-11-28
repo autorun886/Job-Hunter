@@ -5,13 +5,15 @@ from datetime import datetime, timezone
 
 from .cache import ResultCache
 from .catalog import COMPANIES, DEFAULTS, REVERSE_RULES, SOURCES
-from .domain import COMPANY_ALIASES, SOURCE_ALIASES
+from .domain import COMPANY_ALIASES, SOURCE_ALIASES, automatic_sources
+from .requirements import EDUCATIONS, EXPERIENCES
 from .matching import CATEGORIES
 from .rules import evaluate
 
 VALIDATION_CACHE=ResultCache(max_entries=128,max_bytes=256*1024,ttl=600)
 WORKFLOW_STATUSES={'new','researching','applied','interviewing','closed'}
 SEARCH_FIELDS={'companies','sources','query','city','rules','mode','favorite','preset','match_categories','exclude_ignored','only_new','since','workflow_status','query_mode','sort','collection_keywords'}
+SEARCH_FIELDS.update({'source_mode','disabled_sources','platform_sources','education','experience','include_unspecified'})
 
 
 def normalize_filters(value):
@@ -27,13 +29,22 @@ def normalize_filters(value):
         if any(n not in allowed for n in names):
             raise ValueError('公司或来源选择无效')
         result[field]=list(dict.fromkeys(names))
+    source_ids={s['id'] for s in SOURCES}
+    for field in ['disabled_sources','platform_sources']:
+        if not isinstance(result[field],list) or any(not isinstance(s,str) or s not in source_ids for s in result[field]):
+            raise ValueError('网站选择无效')
+        result[field]=list(dict.fromkeys(result[field]))
+    if not isinstance(result['source_mode'],str) or result['source_mode'] not in {'manual','auto'}:raise ValueError('来源模式无效')
+    if result['source_mode']=='auto':result['sources']=automatic_sources(result['companies'],result['disabled_sources'],result['platform_sources'])
+    if any(not isinstance(result[k],str) for k in ['education','experience']) or result['education'] not in EDUCATIONS or result['experience'] not in EXPERIENCES:raise ValueError('学历或经验筛选无效')
+    if type(result['source_ui_version']) is not int or result['source_ui_version'] not in {0,1}:raise ValueError('界面版本无效')
     for field in ['query','city']:
         if not isinstance(result[field],str) or len(result[field])>500:
             raise ValueError('关键词或城市过长')
         result[field]=result[field].strip()
     if type(result['interval_minutes']) is not int or not 5<=result['interval_minutes']<=10080:
         raise ValueError('更新周期应在5分钟至7天之间')
-    for field in ['auto_refresh','favorite','exclude_ignored','only_new']:
+    for field in ['auto_refresh','favorite','exclude_ignored','only_new','include_unspecified']:
         if field in result and type(result[field]) is not bool:
             raise ValueError(f'{field} 应为布尔值')
     keywords=result['collection_keywords']

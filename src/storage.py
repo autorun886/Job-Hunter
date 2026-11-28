@@ -7,6 +7,7 @@ from pathlib import Path
 
 from .catalog import DEFAULTS, SOURCES
 from .domain import BUSINESS_UNITS, city_matches, company_matches, company_memberships
+from .requirements import enrich, matches as matches_requirements
 
 
 def now():
@@ -171,6 +172,8 @@ class Store:
         since=filters.get('since','')
         result=[]
         for row in rows:
+            row=enrich(row)
+            if not matches_requirements(row,filters):continue
             if not company_matches(row,companies) or not city_matches(row['location'],city):
                 continue
             if since and datetime.fromisoformat(row['first_seen']) < datetime.fromisoformat(since.replace('Z','+00:00')):
@@ -194,7 +197,7 @@ class Store:
     def coverage(self, filters):
         companies, sources = filters['companies'], filters['sources']
         counts = {}
-        scoped=self.jobs({**filters,'query':'','effective_query':'','city':'','favorite':False,'only_new':False,'since':'','workflow_status':'','exclude_ignored':False})
+        scoped=self.jobs({**filters,'query':'','effective_query':'','city':'','education':'','experience':'','favorite':False,'only_new':False,'since':'','workflow_status':'','exclude_ignored':False})
         for row in scoped:
             entry=counts.setdefault(row['source'],{'count':0,'missing':0})
             entry['count']+=1;entry['missing']+=int(not row['description'])

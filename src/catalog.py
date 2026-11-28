@@ -50,6 +50,7 @@ SOURCES = [
 
 DEFAULTS = {"companies": ["DeepSeek", "字节跳动"], "sources": ["deepseek", "bytedance"], "query": "", "city": "", "rules": [], "mode": "all", "interval_minutes": 360, "auto_refresh": True, "collection_keywords": [],'preset':'','match_categories':[],'exclude_ignored':True,'only_new':False,'since':'','workflow_status':'','query_mode':'smart','sort':'relevance'}
 DEFAULTS['active_plan_id']=0
+DEFAULTS.update(source_mode='manual',disabled_sources=[],platform_sources=[],source_ui_version=0,education='',experience='',include_unspecified=False)
 
 REVERSE_RULES = [
     {"field": "all", "kind": "include", "pattern": r"逆向|反汇编|二进制|Frida|Xposed|Ghidra|\bIDA\b|\bJEB\b|脱壳|客户端安全|移动安全|端安全|反作弊|reverse\s+engineer", "ignore_case": True},

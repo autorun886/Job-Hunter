@@ -10,6 +10,7 @@ from .runtime_info import process_runtime
 from .matching import CATEGORIES, classify_reverse
 from .search_config import SEARCH_FIELDS, portable_filters
 from .storage import now
+from .requirements import enrich
 
 
 class APIError(Exception):
@@ -113,7 +114,7 @@ class ExternalAPI:
                 row = db.execute('SELECT * FROM jobs WHERE id=?', (match[1],)).fetchone()
             if not row:
                 raise APIError(404, 'JOB_NOT_FOUND', '职位不存在')
-            return {'job': dict(row)}, 200
+            return {'job': enrich(dict(row))}, 200
         raise APIError(404, 'NOT_FOUND', '接口路径不存在')
 
     def post(self, path, body):
@@ -285,6 +286,7 @@ def openapi():
     scope = {'companies':{'type':'array','items':{'type':'string','description':'目录中的公司名称或常用别名，如 ByteDance、Tencent、Moonshot'}},'sources':{'type':'array','items':{'type':'string','description':'来源ID或名称；有效ID：'+ '、'.join(s['id'] for s in SOURCES)}}}
     search = {**scope,'query':{'type':'string','maxLength':500},'city':{'type':'string','maxLength':500},'rules':{'type':'array','maxItems':20,'items':rule},'preset':{'type':'string','enum':['reverse']},'mode':{'type':'string','enum':['all','any']},'favorite':{'type':'boolean'},'limit':{'type':'integer','minimum':1,'maximum':200,'default':50},'offset':{'type':'integer','minimum':0,'maximum':10000000,'default':0},'include_rejected':{'type':'boolean','default':False},'include_description':{'type':'boolean','default':False}}
     search['match_categories']={'type':'array','items':{'type':'string','enum':list(CATEGORIES)},'description':'仅用于reverse方案；可排除仅加分或相关安全方向'}
+    search.update({'education':{'type':'string','enum':['','any','associate_or_below','bachelor','master','doctor','unspecified']},'experience':{'type':'string','enum':['','any','entry','junior','mid','senior','expert','unspecified']},'include_unspecified':{'type':'boolean','default':False},'source_mode':{'type':'string','enum':['manual','auto'],'default':'manual'},'disabled_sources':{'type':'array','items':{'type':'string'}},'platform_sources':{'type':'array','items':{'type':'string'}}})
     search.update({'plan_id':{'type':'integer','minimum':1},'only_new':{'type':'boolean','default':False,'description':'仅返回尚未标为已读的职位'},'exclude_ignored':{'type':'boolean','default':True},'since':{'type':'string','description':'带时区的ISO首次发现时间下界'},'workflow_status':{'type':'string','enum':['','new','researching','applied','interviewing','closed']},'query_mode':{'type':'string','enum':['smart','literal'],'default':'smart'},'sort':{'type':'string','enum':['relevance','recent','company'],'default':'relevance'},'collection_keywords':{'type':'array','items':{'type':'string'},'maxItems':10}})
     job_properties = {k:{'type':'string'} for k in ['id','source','company','title','description','department','location','salary','experience','education','url','first_seen','last_seen','status']}
     job_properties.update({'favorite':{'type':'integer','enum':[0,1]},'has_description':{'type':'boolean'},'evidence':{'type':'array','items':{'type':'object','properties':{'field':{'type':'string'},'kind':{'type':'string'},'pattern':{'type':'string'},'matched':{'type':'boolean'},'snippet':{'type':'string'}}}}})

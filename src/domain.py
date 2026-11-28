@@ -55,6 +55,11 @@ def source_company_scope(source, selected):
     return sorted(names & set(source['companies'])) if source['companies'] else sorted(names)
 
 
+def automatic_sources(companies,disabled=(),platforms=()):
+    return [s['id'] for s in SOURCES if s['adapter'] and s['id'] not in disabled and source_company_scope(s,companies)
+            and (bool(s['companies']) or s['id'] in platforms)]
+
+
 def normalize_city(value):
     value=value.strip().casefold()
     aliases={'beijing':'北京','shanghai':'上海','shenzhen':'深圳','guangzhou':'广州','hangzhou':'杭州','chengdu':'成都','remote':'远程','线上':'远程'}

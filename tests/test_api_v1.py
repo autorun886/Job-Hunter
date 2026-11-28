@@ -19,6 +19,24 @@ from src.tasks import Tasks
 
 
 class ExternalAPITests(unittest.TestCase):
+    def test_requirements_shared_by_api_plans_and_subscriptions(self):
+        self.store.ingest('deepseek',[
+            {'external_id':'qualified','company':'DeepSeek','title':'工程师','location':'北京','education':'本科','experience':'3-5年','url':'https://example.test/a'},
+            {'external_id':'unknown','company':'DeepSeek','title':'工程师','location':'北京','url':'https://example.test/b'},
+        ])
+        filters={'companies':['DeepSeek'],'source_mode':'auto','city':'北京','education':'bachelor','experience':'mid'}
+        selected=self.client.search(**filters)
+        self.assertEqual(len(selected['jobs']),1)
+        self.assertEqual(selected['jobs'][0]['education_requirement']['key'],'bachelor')
+        self.assertEqual(len(self.client.search(**{**filters,'education':'doctor'})['jobs']),0)
+        self.assertEqual(len(self.client.search(**filters,include_unspecified=True)['jobs']),2)
+        plan=self.client.save_plan('北京本科',**filters)['plan']
+        self.assertEqual(plan['filters']['education'],'bachelor')
+        self.assertEqual(len(self.client.search(**plan['filters'])['jobs']),1)
+        self.client.subscribe('本科提醒',plan_id=plan['id'])
+        self.assertEqual(self.store.subscriptions()[0]['filters']['experience'],'mid')
+        self.assertEqual(self.store.settings()['query'],'网页保留的搜索词')
+
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
         self.store = Store(self.directory.name)

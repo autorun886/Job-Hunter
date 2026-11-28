@@ -363,3 +363,32 @@ h3, .subscribe-block h3 { font-size: 16px; }
 @media (min-width: 1001px) {
   .preset-line .text-button[aria-pressed=true] { background: var(--selected); color: var(--ink); outline: 1px solid oklch(.84 .12 88); }
 }
+
+/* Company choice determines websites; personal requirements stay together. */
+#search-view { display:flex; flex-direction:column; gap:20px; }
+#search-view>#search-form { order:-2; margin:0; }
+#search-view>.scope { order:-1; }
+#search-view>.workbench { order:0; }
+#search-view>.plan-bar { order:1; }
+.rules-panel { display:block; }
+.job-filters { display:grid; gap:14px; margin-bottom:22px; }
+.job-filters label { display:grid; gap:6px; font-size:14px; }
+.job-filters input:not([type=checkbox]),.job-filters select { width:100%; min-height:42px; font:inherit; }
+.job-filters .unspecified-option { display:flex; align-items:flex-start; gap:8px; line-height:1.6; }
+.unspecified-option input { margin-top:5px; flex-shrink:0; }
+.rules-panel>.preset-line { margin-bottom:12px; }
+.advanced-filters { border-top:1px solid var(--line); padding:14px 0; margin:14px 0; }
+.advanced-filters summary { cursor:pointer; font-size:14px; }
+.advanced-filters[open] summary { margin-bottom:14px; }
+.company-unavailable small { display:block; font-size:11px; font-weight:400; opacity:.65; }
+.source-intro,.company-source-status { color:var(--muted); line-height:1.7; }
+.search-actions { display:flex; flex-wrap:wrap; align-items:center; gap:12px; font-size:13px; }
+.search-actions p { margin:0; }
+.source-info>a { font-size:13px; }
+@media(max-width:1000px) {
+  .workbench { display:flex; flex-direction:column; }
+  .workbench>.rules-panel { order:-1; }
+  .job-filters { grid-template-columns:1fr 1fr; }
+  .job-filters>label:first-child,.job-filters>.unspecified-option { grid-column:1/-1; }
+  .rules-panel>.subscribe-block { margin-top:16px; }
+}

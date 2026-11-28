@@ -35,12 +35,20 @@ async function fetchAPI(path, body, signal) {
 function date(value) { return value ? new Date(value).toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}) : '尚未更新'; }
 function sourceName(id) { return state.sources.find(s=>s.id===id)?.name || id; }
 function safeLink(url) { try { const parsed = new URL(url); return ['http:','https:'].includes(parsed.protocol) ? parsed.href : '#'; } catch {return '#';} }
+function companyWebsites(company){return state.company_sources?.[company]||state.sources.filter(s=>s.adapter&&s.companies.includes(company)).map(s=>s.id);}
+function syncSources(){
+  if(settings.source_mode!=='auto')return;
+  const wanted=new Set(settings.companies.flatMap(companyWebsites));
+  if(settings.companies.length)(settings.platform_sources||[]).forEach(id=>wanted.add(id));
+  settings.sources=state.sources.filter(s=>s.adapter&&wanted.has(s.id)&&!(settings.disabled_sources||[]).includes(s.id)).map(s=>s.id);
+}
 function currentFilters() {
-  if(view==='favorites')return {...settings,companies:[...new Set(state.groups.flatMap(g=>g.companies))],sources:state.sources.map(s=>s.id),query:$('favorites-query').value.trim(),city:'',rules:[],preset:'',match_categories:[],mode:'all',favorite:true,only_new:false,exclude_ignored:false,workflow_status:'',sort:$('favorites-sort').value,query_mode:'literal',since:''};
-  return {...settings,query:$('query').value.trim(),city:$('city').value.trim(),rules:readRules(),mode:$('rule-mode').value,collection_keywords:$('collection-keywords').value.split(/[,，\n]/).map(s=>s.trim()).filter(Boolean),favorite:false,preset:activePreset,match_categories:activePreset==='reverse'&&$('match-scope').value==='core'?['direct_title','technical_description']:[],only_new:$('only-new').checked,exclude_ignored:!$('show-ignored').checked,workflow_status:$('workflow-filter').value,sort:$('sort').value,active_plan_id:selectedPlanId};
+  if(view==='favorites')return {...settings,companies:[...new Set(state.groups.flatMap(g=>g.companies))],sources:state.sources.map(s=>s.id),source_mode:'manual',education:'',experience:'',include_unspecified:false,query:$('favorites-query').value.trim(),city:'',rules:[],preset:'',match_categories:[],mode:'all',favorite:true,only_new:false,exclude_ignored:false,workflow_status:'',sort:$('favorites-sort').value,query_mode:'literal',since:''};
+  syncSources();
+  return {...settings,query:$('query').value.trim(),city:$('city').value.trim(),education:$('education').value,experience:$('experience').value,include_unspecified:$('include-unspecified').checked,rules:readRules(),mode:$('rule-mode').value,collection_keywords:$('collection-keywords').value.split(/[,，\n]/).map(s=>s.trim()).filter(Boolean),favorite:false,preset:activePreset,match_categories:activePreset==='reverse'&&$('match-scope').value==='core'?['direct_title','technical_description']:[],only_new:$('only-new').checked,exclude_ignored:!$('show-ignored').checked,workflow_status:$('workflow-filter').value,sort:$('sort').value,active_plan_id:selectedPlanId};
 }
 function portableFilters() {
-  const all=currentFilters(), keys=['companies','sources','query','city','rules','mode','favorite','preset','match_categories','only_new','exclude_ignored','workflow_status','sort','query_mode','since','collection_keywords'];
+  const all=currentFilters(), keys=['companies','sources','source_mode','disabled_sources','platform_sources','education','experience','include_unspecified','query','city','rules','mode','favorite','preset','match_categories','only_new','exclude_ignored','workflow_status','sort','query_mode','since','collection_keywords'];
   const filters=Object.fromEntries(keys.filter(k=>all[k]!==undefined).map(k=>[k,all[k]]));
   delete filters.favorite;
   if(filters.preset)delete filters.rules;else{delete filters.preset;delete filters.match_categories;}
@@ -82,26 +90,29 @@ function renderCompanies() {
   const query = $('company-search').value.trim().toLowerCase();
   $('selected-count').textContent = `${settings.companies.length} 家已选`;
   const groups = state.groups.map((group,i)=>{
-    const companies = group.companies.filter(c=>c.toLowerCase().includes(query));
+    const companies = group.companies.filter(c=>c.toLowerCase().includes(query)&&(query||$('show-unavailable').checked||companyWebsites(c).length||settings.companies.includes(c)));
     if (!companies.length) return '';
-    const chips = companies.map(c=>`<button class="chip" data-company="${escapeHTML(c)}" aria-pressed="${settings.companies.includes(c)}">${escapeHTML(c)}</button>`).join('');
+    const chips = companies.map(c=>`<button class="chip ${companyWebsites(c).length?'':'company-unavailable'}" data-company="${escapeHTML(c)}" aria-pressed="${settings.companies.includes(c)}">${escapeHTML(c)}${companyWebsites(c).length?'':'<small>官网待接入</small>'}</button>`).join('');
     const groupButton = `<button class="text-button" data-group="${i}" aria-label="切换${escapeHTML(group.name)}全部公司">${group.companies.every(c=>settings.companies.includes(c))?'清空':'全选'}</button>`;
     if (i>1 && !query) return `<details class="company-group" ${group.companies.some(c=>settings.companies.includes(c))?'open':''}><summary>${escapeHTML(group.name)} · ${companies.length} 家</summary><div class="inline group-name">${groupButton}</div><div class="chips">${chips}</div></details>`;
     return `<div class="company-group"><div class="group-name">${escapeHTML(group.name)} ${groupButton}</div><div class="chips">${chips}</div></div>`;
   });
-  $('company-groups').innerHTML = (query ? groups.join('') : groups.slice(0,2).join('')+`<details class="more-groups"><summary>更多行业 · 电商、游戏、金融、云计算、硬件、汽车等 8 类</summary>${groups.slice(2).join('')}</details>`) || '<p class="muted">没有匹配的公司名称</p>';
+  $('company-groups').innerHTML = (query ? groups.join('') : groups.slice(0,2).join('')+`<details class="more-groups"><summary>更多行业与公司</summary>${groups.slice(2).join('')}</details>`) || '<p class="muted">没有找到这家公司，试试其他名称。</p>';
   $('company-groups').querySelectorAll('details').forEach(d=>{const key=d.querySelector('summary').textContent;if(expanded.has(key))d.open=expanded.get(key);});
   if(focusKey)[...$('company-groups').querySelectorAll('button')].find(b=>b.dataset[focusKey[0]]===focusKey[1])?.focus({preventScroll:true});
   renderScopeSummary();
 }
 function renderChannels() {
-  $('source-toggles').innerHTML = state.sources.map(s=>`<button class="chip" data-source="${s.id}" aria-pressed="${settings.sources.includes(s.id)}">${escapeHTML(s.name)}${s.adapter?'':' · 待接入'}${s.status==='needs_login'?' · 待登录':''}</button>`).join('');
+  syncSources();
+  const websites=state.sources.filter(s=>settings.sources.includes(s.id)&&s.companies.length);
+  const unavailable=settings.companies.filter(c=>!companyWebsites(c).length);
+  $('company-source-status').innerHTML=!settings.companies.length?'选择公司后，会自动关联可用官网。':unavailable.length?`${escapeHTML(unavailable.join('、'))}暂无可用官网。<button class="text-button" data-view="sources">连接招聘平台补充 ↗</button>`:`已自动关联 ${websites.length} 个官网。<button class="text-button" data-view="sources">查看网站与账号 ↗</button>`;
   renderScopeSummary();
 }
 function renderScopeSummary() {
   const companies=settings.companies;
   const names=companies.slice(0,3).join('、');
-  $('scope-summary').textContent=companies.length?`${names}${companies.length>3?`等 ${companies.length} 家公司`:''} · ${settings.sources.length} 个渠道`:'尚未选择公司，请展开设置搜索范围';
+  $('scope-summary').textContent=companies.length?`${names}${companies.length>3?`等 ${companies.length} 家公司`:''} · 已关联 ${settings.sources.length} 个网站`:'先选几家想去的公司';
 }
 function setScopeCollapsed(collapsed) {
   $('scope-options').hidden=collapsed;
@@ -140,28 +151,28 @@ function renderResults() {
   $('result-summary').textContent = `${rejected?'被排除':'匹配'} ${jobs.length} 个职位${result.rejected.length+(result.category_excluded_count||0)?` · 已排除 ${result.rejected.length+(result.category_excluded_count||0)} 个`:''}`;
   $('query-hint').textContent=result.query_hint||'';
   if (view!=='favorites'&&(!settings.companies.length || !settings.sources.length)) {
-    $('results').innerHTML='<div class="empty"><div class="empty-symbol">⌕</div><h3>先圈定你的搜索范围</h3><p>在上方选择关注公司和数据渠道。清空选择会暂停对应采集，历史职位仍然保留。</p></div>'; return;
+    $('results').innerHTML=settings.companies.length?'<div class="empty"><h3>这组公司暂时没有可用网站</h3><p>可以换一家已接入的公司，或连接招聘平台补充职位。已暂停的网站也可在账号页恢复。</p><button class="outline" data-view="sources">查看网站与账号</button></div>':'<div class="empty"><h3>先选几家想去的公司</h3><p>展开“想去的公司”即可选择，官网会自动关联。</p><button class="outline" id="choose-companies">选择公司</button></div>'; return;
   }
   if (!jobs.length && view==='favorites') {
-    $('results').innerHTML='<div class="empty"><h3>'+($('favorites-query').value?'收藏中没有匹配结果':'还没有收藏职位')+'</h3><p>收藏独立于发现页的公司、渠道与筛选条件。</p><button class="outline" data-view="search">去发现职位</button></div>';return;
+    $('results').innerHTML='<div class="empty"><h3>'+($('favorites-query').value?'收藏中没有匹配结果':'还没有收藏职位')+'</h3><p>收藏独立于发现页的公司与求职条件。</p><button class="outline" data-view="search">去发现职位</button></div>';return;
   }
   if (!jobs.length) {
     const count=result.coverage?.scope_count||0;
     const active=state.sources.some(s=>settings.sources.includes(s.id)&&s.status==='running');
     const failed=state.sources.some(s=>settings.sources.includes(s.id)&&['error','needs_login'].includes(s.status));
-    const heading=!count?(active?'正在从所选渠道采集':failed?'采集尚未成功，暂无可搜索数据':'当前范围还没有采集数据'):result.total&&!rejected?'候选职位被条件排除':'本地筛选暂未命中';
-    const hint=!count?'结果为零不代表原站没有职位。请查看上方渠道状态，或点击“去原站搜这个词”。':'关键词、城市与方案同时生效。可重置筛选或查看被排除职位。';
-    $('results').innerHTML=`<div class="empty"><div class="empty-symbol">⌕</div><h3>${heading}</h3><p>${hint}</p><div class="empty-actions">${$('query').value?'<button id="clear-query" class="outline">清空关键词</button>':''}${readRules().length?'<button id="clear-rules" class="outline">清空筛选条件</button>':''}<button class="outline" data-view="sources">查看渠道与更新状态 ↗</button></div></div>`;return;
+    const heading=!count?(active?'正在获取最新职位':failed?'采集尚未成功，暂无可搜索数据':'当前范围还没有采集数据'):result.total&&!rejected?'候选职位被条件排除':'本地筛选暂未命中';
+    const hint=!count?'点击“获取最新职位”开始更新，或到官网搜索当前关键词。':'试试放宽工作地点、学历或经验要求，也可以重置筛选。';
+    $('results').innerHTML=`<div class="empty"><div class="empty-symbol">⌕</div><h3>${heading}</h3><p>${hint}</p><div class="empty-actions">${$('query').value?'<button id="clear-query" class="outline">清空关键词</button>':''}${readRules().length?'<button id="clear-rules" class="outline">清空筛选条件</button>':''}<button class="outline" data-view="sources">查看网站与更新状态 ↗</button></div></div>`;return;
   }
-  $('results').innerHTML=jobs.slice(0,visibleLimit).map(j=>`<article class="job-row ${j.seen_at?'':'job-unread'}"><div class="company-initial" aria-hidden="true">${escapeHTML(j.company.slice(0,2))}</div><div class="job-body"><div class="job-top"><button class="job-title" data-job="${j.id}">${escapeHTML(j.title)}</button><span class="salary">${escapeHTML(j.salary||'薪资未公开')}</span></div><div class="job-meta"><span>${escapeHTML(j.company)}</span><span>${escapeHTML(j.location||'地点见原站')}</span>${j.experience?`<span>${escapeHTML(j.experience)}</span>`:''}</div><div class="job-tags">${j.match_reason?`<span class="tag match-badge">${escapeHTML(j.match_reason)}</span>`:''}${j.workflow_status&&j.workflow_status!=='new'?`<span class="tag">${escapeHTML(workflowLabels[j.workflow_status])}</span>`:''}<span class="tag">${escapeHTML(sourceName(j.source))}</span>${j.department?`<span class="tag">${escapeHTML(j.department)}</span>`:''}${j.evidence.filter(e=>e.matched).slice(0,2).map(e=>`<span class="tag">${e.kind==='exclude'?'排除':'命中'} ${escapeHTML(labels[e.field]||'方案条件')}</span>`).join('')}</div><div class="job-bottom"><span>发现于 ${date(j.first_seen)}</span><button class="favorite" data-favorite="${j.id}" aria-pressed="${!!j.favorite}" aria-label="${j.favorite?'取消收藏':'收藏'}${escapeHTML(j.title)}">${j.favorite?'★':'☆'}</button></div></div></article>`).join('') + (jobs.length>visibleLimit ? `<button id="load-more" class="outline full">加载更多（已显示 ${visibleLimit} / ${jobs.length}）</button>` : '');
+  $('results').innerHTML=jobs.slice(0,visibleLimit).map(j=>`<article class="job-row ${j.seen_at?'':'job-unread'}"><div class="company-initial" aria-hidden="true">${escapeHTML(j.company.slice(0,2))}</div><div class="job-body"><div class="job-top"><button class="job-title" data-job="${j.id}">${escapeHTML(j.title)}</button><span class="salary">${escapeHTML(j.salary||'薪资未公开')}</span></div><div class="job-meta"><span>${escapeHTML(j.company)}</span><span>${escapeHTML(j.location||'地点见原站')}</span><span>${escapeHTML(j.education_requirement?.label||'未注明学历')}</span><span>${escapeHTML(j.experience_requirement?.label||'未注明经验')}</span></div><div class="job-tags">${j.match_reason?`<span class="tag match-badge">${escapeHTML(j.match_reason)}</span>`:''}${j.workflow_status&&j.workflow_status!=='new'?`<span class="tag">${escapeHTML(workflowLabels[j.workflow_status])}</span>`:''}<span class="tag">${escapeHTML(sourceName(j.source))}</span>${j.department?`<span class="tag">${escapeHTML(j.department)}</span>`:''}${j.evidence.filter(e=>e.matched).slice(0,2).map(e=>`<span class="tag">${e.kind==='exclude'?'排除':'命中'} ${escapeHTML(labels[e.field]||'方案条件')}</span>`).join('')}</div><div class="job-bottom"><span>发现于 ${date(j.first_seen)}</span><button class="favorite" data-favorite="${j.id}" aria-pressed="${!!j.favorite}" aria-label="${j.favorite?'取消收藏':'收藏'}${escapeHTML(j.title)}">${j.favorite?'★':'☆'}</button></div></div></article>`).join('') + (jobs.length>visibleLimit ? `<button id="load-more" class="outline full">加载更多（已显示 ${visibleLimit} / ${jobs.length}）</button>` : '');
 }
 function renderCoverage() {
   if(!state||!settings)return;
-  const sources=state.sources.filter(s=>settings.sources.includes(s.id)&&(!s.companies.length||s.companies.some(c=>settings.companies.includes(c))));
-  const uncovered=settings.companies.filter(c=>!sources.some(s=>s.adapter&&(!s.companies.length||s.companies.includes(c))));
+  const sources=state.sources.filter(s=>settings.sources.includes(s.id));
+  const uncovered=settings.companies.filter(c=>!sources.some(s=>companyWebsites(c).includes(s.id)||!s.companies.length));
   const count=result.coverage?.scope_count??0;
   const expanded=$('coverage').querySelector('details')?.open||false;
-  $('coverage').innerHTML=`<details ${expanded?'open':''}><summary>本地 ${count} 个职位 · ${sources.length} 个渠道${sources.some(s=>s.status==='running')?' · 采集中':sources.some(s=>['error','needs_login'].includes(s.status))?' · 有渠道需处理':''}</summary><div class="coverage-details">${sources.map(s=>`<p><span class="status ${s.status}">${escapeHTML(s.name)} · ${s.adapter?statuses[s.status]:'待接入'}</span> ${escapeHTML(s.message||'尚未完成首轮采集')}</p>`).join('')}${uncovered.length?`<p>所选 ${uncovered.length} 家公司尚无已启用的采集适配器：${escapeHTML(uncovered.slice(0,5).join('、'))}${uncovered.length>5?'等':''}。</p>`:''}${result.coverage?.missing_description?`<p>${result.coverage.missing_description} 条职位缺少描述，描述规则可能漏掉这些职位。</p>`:''}</div></details>`;
+  $('coverage').innerHTML=`<details ${expanded?'open':''}><summary>本地 ${count} 个职位 · ${sources.length} 个网站${sources.some(s=>s.status==='running')?' · 采集中':sources.some(s=>['error','needs_login'].includes(s.status))?' · 有网站需处理':''}</summary><div class="coverage-details">${sources.map(s=>`<p><span class="status ${s.status}">${escapeHTML(s.name)} · ${s.adapter?statuses[s.status]:'待接入'}</span> ${escapeHTML(s.message||'尚未完成首轮采集')}</p>`).join('')}${uncovered.length?`<p>所选 ${uncovered.length} 家公司尚无可用招聘网站：${escapeHTML(uncovered.slice(0,5).join('、'))}${uncovered.length>5?'等':''}。</p>`:''}${result.coverage?.missing_description?`<p>${result.coverage.missing_description} 条职位缺少描述，描述规则可能漏掉这些职位。</p>`:''}</div></details>`;
 }
 async function search({save=true,filtersOverride=null}={}) {
   const sequence=++searchSequence;
@@ -179,7 +190,7 @@ async function search({save=true,filtersOverride=null}={}) {
     result=next;lastAppliedFilters=structuredClone(filters);if(view==='search')discoveryApplied=structuredClone(filters);visibleLimit=50;renderResults();updateFilterStatus();updateTemplateState();
     if(next.queued.length){notify('已显示本地结果，正在后台更新过期来源'); await loadState();}
   } catch(error){if(sequence===searchSequence && error.name!=='AbortError') showError(error.message);}
-  finally{if(sequence===searchSequence){$('preview-rules').disabled=false;$('search-submit').disabled=false;$('search-submit').textContent='搜索本地';$('results').setAttribute('aria-busy','false');}}
+  finally{if(sequence===searchSequence){$('preview-rules').disabled=false;$('search-submit').disabled=false;$('search-submit').textContent='搜索职位';$('results').setAttribute('aria-busy','false');}}
 }
 async function applyImmediate(keys) {
   const current=currentFilters();
@@ -189,18 +200,21 @@ async function applyImmediate(keys) {
   return search({filtersOverride:base});
 }
 function renderSources() {
-  $('source-list').innerHTML=state.sources.map(s=>`<article class="source-row"><div class="source-info"><h3>${escapeHTML(s.name)}<span class="status ${s.status}">${!s.adapter?'待接入':statuses[s.status]}</span></h3><p class="muted">${s.login?'账号会话 · '+(s.session_saved?'已加密保存':'尚未保存'):'公开招聘页面，无需账号'} · 本地 ${s.count} 条 · ${date(s.last_success)}</p><p class="muted">${escapeHTML(s.message||(!s.adapter?'该渠道可选，采集适配器尚待实现。':'选择对应公司和渠道后，可开始更新。'))}</p><p class="muted"><a href="${safeLink(s.url)}" target="_blank" rel="noopener noreferrer">打开官方入口 ↗</a></p></div><div class="source-actions"><button class="chip" data-source="${s.id}" aria-pressed="${settings.sources.includes(s.id)}">${settings.sources.includes(s.id)?'已启用':'启用'}</button>${s.login&&s.adapter?`<button class="outline" data-action="${s.status==='waiting_login'?'complete':'login'}" data-id="${s.id}">${s.status==='waiting_login'?'完成登录':s.session_saved?'重新登录':'连接账号'}</button>`:''}${s.session_saved||s.status==='waiting_login'?`<button class="outline" data-action="disconnect" data-id="${s.id}">断开连接</button>`:''}<button class="outline" data-action="refresh" data-id="${s.id}" ${!s.adapter||!settings.sources.includes(s.id)||(['running','waiting_login'].includes(s.status)||(s.login&&s.status==='needs_login'))?'disabled':''}>刷新</button></div></article>`).join('');
-  renderTaskRuns();
+  $('source-list').innerHTML=state.sources.map(s=>{
+    const platform=!s.companies.length, paused=(settings.disabled_sources||[]).includes(s.id);
+    const enabled=platform?(settings.platform_sources||[]).includes(s.id):!paused;
+    return `<article class="source-row"><div class="source-info"><h3>${escapeHTML(s.name)}<span class="status ${s.status}">${s.adapter?statuses[s.status]:'待接入'}</span></h3><p class="muted">${s.login?'账号会话 · '+(s.session_saved?'已加密保存':'尚未登录'):'公开招聘官网 · 选择公司后自动关联'} · 已保存 ${s.count} 个职位</p><p class="muted">${escapeHTML(s.message||(!s.adapter?'该网站正在等待接入。':platform?'连接账号后，可补充所选公司的职位。':paused?'已暂停使用此官网。':'在发现职位中选择对应公司即可使用。'))}</p><a href="${safeLink(s.url)}" target="_blank" rel="noopener noreferrer">打开网站 ↗</a></div><div class="source-actions"><button class="outline" data-source="${s.id}" aria-pressed="${enabled}" ${s.adapter?'':'disabled'}>${!s.adapter?'待接入':platform?(enabled?'停用平台':'使用平台'):(paused?'恢复使用':'暂停网站')}</button>${s.login&&s.adapter?`<button class="outline" data-action="${s.status==='waiting_login'?'complete':'login'}" data-id="${s.id}">${s.status==='waiting_login'?'完成登录':s.session_saved?'重新登录':'连接账号'}</button>`:''}${s.session_saved||s.status==='waiting_login'?`<button class="outline" data-action="disconnect" data-id="${s.id}">断开连接</button>`:''}<button class="outline" data-action="refresh" data-id="${s.id}" ${!s.adapter||!settings.sources.includes(s.id)||['running','waiting_login','needs_login'].includes(s.status)?'disabled':''}>更新职位</button></div></article>`;
+  }).join('');renderTaskRuns();
 }
 function renderSubscriptions() {
-  $('subscription-list').innerHTML=state.subscriptions.length?state.subscriptions.map(s=>`<div class="activity-row"><div><strong>${escapeHTML(s.name)}</strong><p>创建于 ${date(s.created)} · 采集时检查新增职位</p></div><button class="text-button" data-delete-sub="${s.id}">删除订阅</button></div>`).join(''):'<div class="empty"><h3>把一组规则保存下来</h3><p>在“发现职位”中设置公司、渠道和筛选方案，然后保存为订阅。提醒从订阅创建之后开始。</p><button class="outline" data-view="search">选择筛选方案</button></div>';
+  $('subscription-list').innerHTML=state.subscriptions.length?state.subscriptions.map(s=>`<div class="activity-row"><div><strong>${escapeHTML(s.name)}</strong><p>创建于 ${date(s.created)} · 采集时检查新增职位</p></div><button class="text-button" data-delete-sub="${s.id}">删除订阅</button></div>`).join(''):'<div class="empty"><h3>把一组规则保存下来</h3><p>在“发现职位”中选择公司、地点、学历和经验，然后订阅这组条件。提醒从订阅创建之后开始。</p><button class="outline" data-view="search">设置求职条件</button></div>';
   $('notification-list').innerHTML=state.notifications.length?state.notifications.map(n=>`<div class="activity-row ${n.seen?'':'notification-unread'}"><div><button class="job-title" data-job="${n.job}">${escapeHTML(n.title)}</button><p>${escapeHTML(n.company)} · ${escapeHTML(n.name)}</p></div><span class="muted">${date(n.created)}</span></div>`).join(''):'<p class="muted">尚无新职位提醒。程序运行并发现匹配职位后，会在这里显示。</p>';
   const count=state.notifications.filter(n=>!n.seen).length;$('unread').textContent=count||'';
 }
 function renderPlans() {
   const plans=state.plans||[];
   if(selectedPlanId&&!plans.some(p=>p.id===selectedPlanId))selectedPlanId=0;
-  $('saved-plan').innerHTML='<option value="">当前临时搜索</option>'+plans.map(p=>`<option value="${p.id}">${escapeHTML(p.name)}</option>`).join('');
+  $('saved-plan').innerHTML='<option value="">当前条件</option>'+plans.map(p=>`<option value="${p.id}">${escapeHTML(p.name)}</option>`).join('');
   $('saved-plan').value=selectedPlanId||'';
   $('update-plan').disabled=!selectedPlanId;$('delete-plan').disabled=!selectedPlanId;
 }
@@ -209,7 +223,8 @@ function renderTaskRuns() {
 }
 function applyPlan(plan) {
   const filters=plan.filters;
-  settings={...settings,...filters};selectedPlanId=plan.id;
+  settings={...settings,...filters,source_mode:filters.source_mode||'manual'};selectedPlanId=plan.id;
+  $('education').value=filters.education||'';$('experience').value=filters.experience||'';$('include-unspecified').checked=!!filters.include_unspecified;
   $('query').value=filters.query||'';$('city').value=filters.city||'';
   $('collection-keywords').value=(filters.collection_keywords||[]).join(', ');
   activePreset=filters.preset||'';$('rules').replaceChildren();
@@ -247,7 +262,7 @@ async function changeView(next) {
   $('results-title').firstChild.textContent=favorite?'已收藏职位 ':'职位结果 ';
   rejected=false;$('show-rejected').setAttribute('aria-pressed','false');$('show-rejected').textContent='查看被排除职位';
   $('search-view').hidden=!['search','favorites'].includes(view);$('sources-view').hidden=view!=='sources';$('subscriptions-view').hidden=view!=='subscriptions';
-  const copy={search:['发现职位','下一份工作，从这里开始。','选好公司与渠道，让规则帮你缩小范围。'],favorites:['我的收藏','值得留意的机会。','所有收藏集中在这里，不受发现页筛选条件影响。'],sources:['数据来源','让机会保持更新。','管理独立的渠道连接、会话与采集任务。'],subscriptions:['订阅提醒','把关注留给新机会。','订阅保存独立规则，提醒新发现的匹配职位。']}[view];
+  const copy={search:['发现职位','找到适合你的职位。','选公司、定条件，在这里集中查看职位。'],favorites:['我的收藏','值得留意的机会。','所有收藏集中在这里，不受发现页筛选条件影响。'],sources:['网站与账号','让机会保持更新。','连接招聘平台账号，管理官网更新状态。'],subscriptions:['订阅提醒','把关注留给新机会。','订阅保存独立规则，提醒新发现的匹配职位。']}[view];
   $('crumb').textContent=copy[0];$('page-title').textContent=copy[1];$('page-description').textContent=copy[2];
   if(view==='favorites')await search({save:false});
   else if(view==='search')await search({save:false,filtersOverride:discoveryApplied||currentFilters()});
@@ -257,7 +272,7 @@ async function openDetail(id) {
   const full=(await api('jobs/'+id)).job;
   const job=detailJob={...previous,...full,evidence:previous?.evidence||[]};
   $('detail-source').textContent=sourceName(job.source);$('detail-title').textContent=job.title;
-  $('detail-meta').textContent=[job.company,job.location,job.salary,job.department].filter(Boolean).join(' · ');
+  $('detail-meta').textContent=[job.company,job.location,job.salary,job.education_requirement?.label,job.experience_requirement?.label,job.department].filter(Boolean).join(' · ');
   $('detail-description').textContent=job.description||'此来源尚未采集到完整职位描述。描述字段的包含规则会将此职位排除；请前往原站查看完整要求。';
   $('detail-evidence').innerHTML=job.evidence.length?job.evidence.map(e=>`<div class="evidence"><strong>${e.kind==='exclude'?'排除':'包含'} · ${escapeHTML(labels[e.field])} · ${e.matched?'已命中':'未命中'}</strong>${e.snippet?`<p>${escapeHTML(e.snippet)}</p>`:''}</div>`).join(''):'<p class="muted">当前显示全部符合条件的职位。</p>';
   $('detail-time').textContent=`首次发现 ${date(job.first_seen)} · 最近采集 ${date(job.last_seen)} · 状态以原站为准`;
@@ -269,33 +284,40 @@ async function openDetail(id) {
   if(!job.seen_at){await api('jobs/'+id+'/state',{seen:true});if(lastAppliedFilters)await search({save:false,filtersOverride:lastAppliedFilters});}
 }
 async function toggleSource(id) {
-  settings.sources=settings.sources.includes(id)?settings.sources.filter(x=>x!==id):[...settings.sources,id];
+  settings.source_mode='auto';
+  const platform=!state.sources.find(s=>s.id===id).companies.length;
+  const key=platform?'platform_sources':'disabled_sources';
+  const ids=settings[key]||[];settings[key]=ids.includes(id)?ids.filter(x=>x!==id):[...ids,id];
   renderChannels();renderSources();
   const source=state.sources.find(s=>s.id===id);
-  if(settings.sources.includes(id)&&source.login&&source.adapter&&!source.session_saved)notify('渠道已选中，请到“数据来源”连接账号');
-  if(view==='search')await applyImmediate(['sources']);
+  if(settings.sources.includes(id)&&source.login&&source.adapter&&!source.session_saved)notify('平台已启用，请在“网站与账号”连接账号');
+  if(view==='search')await applyImmediate(['sources','source_mode','disabled_sources','platform_sources']);
   else await saveSettings({...settings,sources:settings.sources});
 }
 document.addEventListener('click',async event=>{
   const button=event.target.closest('button');if(!button||!state)return;
   try {
     if(button.dataset.view)return await changeView(button.dataset.view);
+    if(button.id==='choose-companies'){setScopeCollapsed(false);$('company-search').focus();return;}
     if(button.id==='load-more'){visibleLimit+=50;renderResults();return;}
     if(button.id==='clear-query'){$('query').value='';return await search();}
     if(button.id==='clear-rules'){useCustomRules();$('rules').replaceChildren();return await search();}
-    if(button.dataset.company){const c=button.dataset.company;settings.companies=settings.companies.includes(c)?settings.companies.filter(x=>x!==c):[...settings.companies,c];renderCompanies();return await applyImmediate(['companies']);}
-    if(button.dataset.group!==undefined){const cs=state.groups[Number(button.dataset.group)].companies;settings.companies=cs.every(c=>settings.companies.includes(c))?settings.companies.filter(c=>!cs.includes(c)):[...new Set([...settings.companies,...cs])];renderCompanies();return await applyImmediate(['companies']);}
+    if(button.dataset.company){const c=button.dataset.company;settings.companies=settings.companies.includes(c)?settings.companies.filter(x=>x!==c):[...settings.companies,c];settings.source_mode='auto';renderCompanies();renderChannels();return await applyImmediate(['companies','sources','source_mode','disabled_sources','platform_sources']);}
+    if(button.dataset.group!==undefined){const cs=state.groups[Number(button.dataset.group)].companies.filter(c=>companyWebsites(c).length||$('show-unavailable').checked);settings.companies=cs.every(c=>settings.companies.includes(c))?settings.companies.filter(c=>!cs.includes(c)):[...new Set([...settings.companies,...cs])];settings.source_mode='auto';renderCompanies();renderChannels();return await applyImmediate(['companies','sources','source_mode','disabled_sources','platform_sources']);}
     if(button.dataset.source)return await toggleSource(button.dataset.source);
     if(button.dataset.job)return openDetail(button.dataset.job);
     if(button.dataset.taskAction){button.disabled=true;await api('collections/'+button.dataset.taskId+'/'+button.dataset.taskAction,{});notify(button.dataset.taskAction==='cancel'?'已请求取消；当前页面处理结束后停止':'已提交续跑任务');await loadState();return;}
     if(button.dataset.favorite){const job=[...result.jobs,...result.rejected].find(j=>j.id===button.dataset.favorite);await api('favorite',{id:job.id,favorite:!job.favorite});job.favorite=!job.favorite;if(view==='favorites')await search({save:false});else renderResults();return;}
-    if(button.dataset.action){const action=button.dataset.action;button.disabled=true;const path={login:'login',complete:'login/complete',disconnect:'disconnect',refresh:'refresh'}[action];const response=await api(path,{source:button.dataset.id});notify(action==='complete'?'正在核验会话':action==='disconnect'?'正在断开并删除会话':response.queued===false?'该来源已有任务':action==='refresh'&&!response.queued.length?'该来源未启用或未选对应公司':'任务已提交');await loadState();return;}
+    if(button.dataset.action){const action=button.dataset.action;button.disabled=true;const path={login:'login',complete:'login/complete',disconnect:'disconnect',refresh:'refresh'}[action];if(action==='login'){const id=button.dataset.id;settings.source_mode='auto';settings.disabled_sources=(settings.disabled_sources||[]).filter(x=>x!==id);if(!state.sources.find(s=>s.id===id).companies.length)settings.platform_sources=[...new Set([...(settings.platform_sources||[]),id])];syncSources();await saveSettings({...settings});}const response=await api(path,{source:button.dataset.id});notify(action==='complete'?'正在核验会话':action==='disconnect'?'正在断开并删除会话':response.queued===false?'该来源已有任务':action==='refresh'&&!response.queued.length?'该来源未启用或未选对应公司':'任务已提交');await loadState();return;}
     if(button.dataset.deleteSub){await api('subscriptions/delete',{id:Number(button.dataset.deleteSub)});await loadState();notify('订阅已删除');}
   }catch(error){showError(error.message);button.disabled=false;}
 });
 $('company-search').oninput=renderCompanies;
-$('all-companies').onclick=async()=>{settings.companies=[...new Set(state.groups.flatMap(g=>g.companies))];renderCompanies();await applyImmediate(['companies']);};
-$('clear-companies').onclick=async()=>{settings.companies=[];renderCompanies();await applyImmediate(['companies']);};
+$('show-unavailable').onchange=renderCompanies;
+for(const [id,key] of [['education','education'],['experience','experience'],['include-unspecified','include_unspecified']])$(id).onchange=()=>applyImmediate([key]);
+$('use-recommended-sources').onclick=async()=>{settings.source_mode='auto';settings.disabled_sources=[];syncSources();renderChannels();renderSources();await saveSettings({...settings});notify('已恢复自动关联官网');};
+$('all-companies').onclick=async()=>{settings.companies=[...new Set(state.groups.flatMap(g=>g.companies).filter(c=>companyWebsites(c).length))];settings.source_mode='auto';renderCompanies();renderChannels();await applyImmediate(['companies','sources','source_mode','disabled_sources','platform_sources']);};
+$('clear-companies').onclick=async()=>{settings.companies=[];settings.source_mode='auto';renderCompanies();renderChannels();await applyImmediate(['companies','sources','source_mode','disabled_sources','platform_sources']);};
 $('search-form').onsubmit=event=>{event.preventDefault();search();};
 $('favorites-form').onsubmit=event=>{event.preventDefault();search({save:false});};
 $('favorites-sort').onchange=()=>search({save:false});
@@ -306,7 +328,7 @@ $('preset-security').onclick=async()=>{
   $('query').value='';$('rule-mode').value='all';$('collection-keywords').value='逆向';
   rejected=false;$('show-rejected').setAttribute('aria-pressed','false');$('show-rejected').textContent='查看被排除职位';
   if(!$('subscription-name').value)$('subscription-name').value='逆向与客户端安全';
-  await search();notify('已应用逆向方案；点击刷新可按“逆向”采集原站职位');
+  await search();notify('已选择逆向方向；点击获取最新职位可按“逆向”更新');
 };
 $('preset-ai').onclick=async()=>{useCustomRules();$('rules').replaceChildren();addRule({field:'title',kind:'include',pattern:'大模型|算法|机器学习|Agent|LLM',ignore_case:true});$('query').value='';$('rule-mode').value='all';await search();notify('已应用 AI / 大模型筛选');};
 for(const [id,name,words] of [['preset-engineering','软件研发','软件|开发|工程师|前端|后端|测试|架构'],['preset-product','产品与设计','产品|设计|交互|用户体验']])$(id).onclick=async()=>{
@@ -321,12 +343,12 @@ let collectionSubmitting=false;
 function setCollectionSubmitting(busy) {
   collectionSubmitting=busy;
   for(const id of ['refresh','collect-search'])$(id).disabled=busy;
-  $('refresh').textContent=busy?'正在提交…':'↻ 更新原站职位';
+  $('refresh').textContent=busy?'正在提交…':'↻ 获取最新职位';
 }
 $('refresh').onclick=async()=>{
   if(collectionSubmitting)return;
   showError('');setCollectionSubmitting(true);
-  try{await saveSettings({...settings,collection_keywords:$('collection-keywords').value.split(/[,，\n]/).map(s=>s.trim()).filter(Boolean)});const value=await api('refresh',{});notify(value.queued.length?`已提交 ${value.queued.length} 个渠道更新`:'没有可更新的渠道，请检查选择、连接状态或正在执行的任务');await loadState();}
+  try{await saveSettings({...settings,collection_keywords:$('collection-keywords').value.split(/[,，\n]/).map(s=>s.trim()).filter(Boolean)});const value=await api('refresh',{});notify(value.queued.length?`已提交 ${value.queued.length} 个网站更新`:'没有可更新的渠道，请检查选择、连接状态或正在执行的任务');await loadState();}
   catch(e){showError(e.message);}
   finally{setCollectionSubmitting(false);}
 };
@@ -334,7 +356,7 @@ $('collect-search').onclick=async()=>{
   const keyword=$('query').value.trim();
   if(collectionSubmitting)return;
   if(!keyword){$('query').focus();return notify('先输入要去原站搜索的关键词');}
-  if(keyword.length>60)return showError('原站关键词最多60字符；更多条件请使用筛选方案');
+  if(keyword.length>60)return showError('原站关键词最多60字符；更多条件请在求职条件中设置');
   $('collection-keywords').value=keyword;
   showError('');setCollectionSubmitting(true);
   try{await saveSettings();const response=await api('refresh',{});notify(response.queued.length?'已提交原站关键词采集，结果会自动更新':'没有启动新任务，请查看渠道是否已启用、已登录或正在采集');await loadState();await search({save:false});}catch(e){showError(e.message);}
@@ -347,13 +369,14 @@ $('saved-plan').onchange=async()=>{
   try{const plan=state.plans.find(p=>p.id===Number($('saved-plan').value));if(plan)applyPlan(plan);else{selectedPlanId=0;renderPlans();}await search();}catch(e){showError(e.message);}
 };
 async function savePlan(update=false) {
-  try{const path=update?'search-plans/'+selectedPlanId+'/update':'search-plans';const saved=await api(path,{name:$('plan-name').value,filters:portableFilters()});selectedPlanId=saved.plan.id;await loadState();renderPlans();await search();notify(update?'方案已更新，关联订阅同步使用新条件':'搜索方案已保存');}catch(e){showError(e.message);}
+  try{const path=update?'search-plans/'+selectedPlanId+'/update':'search-plans';const saved=await api(path,{name:$('plan-name').value,filters:portableFilters()});selectedPlanId=saved.plan.id;await loadState();renderPlans();await search();notify(update?'条件已更新，关联订阅同步生效':'求职条件已保存');}catch(e){showError(e.message);}
 }
 $('save-plan').onclick=()=>savePlan();$('update-plan').onclick=()=>savePlan(true);
 $('delete-plan').onclick=async()=>{try{await api('search-plans/'+selectedPlanId+'/delete',{});selectedPlanId=0;await loadState();renderPlans();await saveSettings();notify('方案已删除；已有订阅保留原筛选条件');}catch(e){showError(e.message);}};
 $('match-scope').onchange=()=>applyImmediate(['match_categories']);
 for(const [id,key] of [['only-new','only_new'],['show-ignored','exclude_ignored'],['workflow-filter','workflow_status']])$(id).onchange=()=>applyImmediate([key]);
 $('reset-filters').onclick=async()=>{
+  $('education').value='';$('experience').value='';$('include-unspecified').checked=false;
   $('query').value='';$('city').value='';$('rules').replaceChildren();
   $('only-new').checked=false;$('show-ignored').checked=false;
   $('workflow-filter').value='';$('rule-mode').value='all';$('sort').value='relevance';
@@ -366,9 +389,9 @@ for(const id of ['query','city','rule-mode'])$(id).addEventListener('input',upda
 function updateFilterStatus(){
   if(!lastAppliedFilters||view!=='search'){$('filter-status').hidden=true;return;}
   const current=currentFilters();
-  const pending=['query','city','rules','mode'].some(key=>JSON.stringify(current[key])!==JSON.stringify(lastAppliedFilters[key]));
+  const pending=['query','city','education','experience','include_unspecified','rules','mode'].some(key=>JSON.stringify(current[key])!==JSON.stringify(lastAppliedFilters[key]));
   $('filter-status').hidden=!pending;
-  $('filter-status').textContent='有条件尚未应用，点击“搜索本地”或“应用筛选”更新结果';
+  $('filter-status').textContent='有条件尚未应用，点击“搜索职位”或“应用筛选”更新结果';
 }
 function cacheNoteDraft(){
   if(!detailJob)return;
@@ -408,5 +431,5 @@ async function poll() {
   finally{polling=false;schedulePoll();}
 }
 document.addEventListener('visibilitychange',()=>{clearTimeout(pollTimer);if(!document.hidden)poll();});
-async function boot(){try{await loadState();settings=structuredClone(state.settings);const saved={...settings};delete saved.favorite;lastSavedSettings=JSON.stringify(saved);$('query').value=settings.query;$('city').value=settings.city;$('collection-keywords').value=(settings.collection_keywords||[]).join(', ');$('rule-mode').value=settings.mode;$('auto-refresh').checked=settings.auto_refresh;$('interval').value=settings.interval_minutes;activePreset=settings.preset||'';selectedPlanId=settings.active_plan_id||0;$('match-scope').value=settings.match_categories?.length?'core':'all';$('only-new').checked=!!settings.only_new;$('show-ignored').checked=settings.exclude_ignored===false;$('workflow-filter').value=settings.workflow_status||'';$('sort').value=settings.sort||'relevance';settings.rules.forEach(addRule);syncPresetUI();renderPlans();renderCompanies();renderChannels();renderSources();try{if(matchMedia('(min-width:1001px)').matches&&localStorage.getItem('job-hunter-scope-collapsed')===null&&settings.companies.length&&settings.sources.length)setScopeCollapsed(true);}catch{}await search({save:false});schedulePoll();}catch(e){showError(e.message);$('results').innerHTML='<div class="empty"><h3>工作区加载失败</h3><p>请确认本地程序仍在运行，然后刷新页面。</p></div>';}}
+async function boot(){try{await loadState();settings=structuredClone(state.settings);const migrated=settings.source_ui_version!==1;if(migrated){settings.source_mode='auto';settings.source_ui_version=1;settings.platform_sources=state.sources.filter(s=>!s.companies.length&&settings.sources.includes(s.id)&&s.adapter).map(s=>s.id);}syncSources();$('education').value=settings.education||'';$('experience').value=settings.experience||'';$('include-unspecified').checked=!!settings.include_unspecified;const saved={...state.settings};delete saved.favorite;lastSavedSettings=JSON.stringify(saved);$('query').value=settings.query;$('city').value=settings.city;$('collection-keywords').value=(settings.collection_keywords||[]).join(', ');$('rule-mode').value=settings.mode;$('auto-refresh').checked=settings.auto_refresh;$('interval').value=settings.interval_minutes;activePreset=settings.preset||'';selectedPlanId=settings.active_plan_id||0;$('match-scope').value=settings.match_categories?.length?'core':'all';$('only-new').checked=!!settings.only_new;$('show-ignored').checked=settings.exclude_ignored===false;$('workflow-filter').value=settings.workflow_status||'';$('sort').value=settings.sort||'relevance';settings.rules.forEach(addRule);syncPresetUI();renderPlans();renderCompanies();renderChannels();renderSources();try{if(matchMedia('(min-width:1001px)').matches&&localStorage.getItem('job-hunter-scope-collapsed')===null&&settings.companies.length&&settings.sources.length)setScopeCollapsed(true);}catch{}await search({save:migrated||settings.source_mode==='auto'});schedulePoll();}catch(e){showError(e.message);$('results').innerHTML='<div class="empty"><h3>工作区加载失败</h3><p>请确认本地程序仍在运行，然后刷新页面。</p></div>';}}
 boot();
