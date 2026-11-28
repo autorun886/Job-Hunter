@@ -19,6 +19,21 @@ from src.tasks import Tasks
 
 
 class ExternalAPITests(unittest.TestCase):
+    def test_public_sector_api_is_independent_and_authenticated(self):
+        public=self.store.public_sector
+        before=self.store.settings()
+        public.ingest('guopin-public',[{'external_id':'public-one','title':'示例央国企软件岗','unit':'示例单位','sector':'state_owned','kind':'job','url':'https://example.test/public','description':'计算机研发','detail_kind':'full','location':'北京','deadline':'2030-01-01','recruitment_label':'校园招聘'}])
+        result=self.client.request('/public-sector/search',{'query':'软件','sources':['guopin-public']})
+        self.assertEqual(result['total'],1)
+        identity=result['records'][0]['id']
+        self.client.request('/public-sector/records/'+identity+'/state',{'favorite':True,'note':'备齐材料'})
+        self.assertEqual(self.client.request('/public-sector/records/'+identity)['record']['note'],'备齐材料')
+        self.client.request('/public-sector/settings',{'sources':[]})
+        self.assertEqual(self.client.request('/public-sector/search',{})['total'],0)
+        self.assertEqual(self.store.settings(),before)
+        self.assertIn('/public-sector/search',self.client.request('/openapi.json')['paths'])
+        with self.assertRaises(JobHunterError):self.client.request('/public-sector/search',{'sources':['boss']})
+
     def test_recruitment_filters_plans_and_subscriptions(self):
         self.store.ingest('deepseek',[
             {'external_id':'campus','company':'DeepSeek','title':'算法工程师','recruitment_type':'campus','recruitment_label':'2027秋季校园招聘','url':'https://example.test/campus'},
