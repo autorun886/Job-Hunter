@@ -7,7 +7,7 @@ import urllib.request
 from http.server import ThreadingHTTPServer
 from unittest.mock import MagicMock, patch
 
-from src.adapters import CollectionStopped
+from src.adapters import CollectionStopped, RateLimited
 from src.catalog import DEFAULTS
 from src.client import JobHunterClient
 from src.rules import evaluate
@@ -86,6 +86,17 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(stored['listing_description'],'简短摘要')
         self.assertEqual(stored['workflow_status'],'applied');self.assertEqual(stored['note'],'已自行投递')
         self.assertTrue(stored['ignored']);self.assertTrue(stored['favorite'])
+
+    def test_rate_limit_preserves_partial_results_and_reports_failure(self):
+        def collector(page,source,companies,enabled,**options):
+            options['on_batch']([job()],'listing')
+            raise RateLimited('HTTP 429')
+        with patch('src.tasks.collect',side_effect=collector),patch('src.tasks.browser_launch',return_value=MagicMock()):
+            submission=self.client.collect(companies=['字节跳动'],sources=['bytedance'])
+            task=self.client.wait(submission['tasks'][0]['task_id'],timeout=4)
+        self.assertEqual(task['error_code'],'RATE_LIMITED')
+        self.assertEqual(task['status'],'error')
+        self.assertEqual(self.client.search(companies=['字节跳动'],sources=['bytedance'])['total'],1)
 
     def test_streaming_cancel_and_resume_preserve_session_and_checkpoint(self):
         entered=threading.Event()

@@ -1,5 +1,6 @@
 """Visible-page extraction; selectors live here, not in search or storage."""
 import hashlib
+import os
 from datetime import datetime, timezone
 from urllib.parse import quote, urlencode
 from .domain import BUSINESS_UNITS, COMPANY_ALIASES
@@ -13,11 +14,29 @@ class CollectionStopped(Exception):
     pass
 
 
+class RateLimited(RuntimeError):
+    pass
+
+
+def browser_context_options(storage_state=None):
+    """One stable desktop configuration for login and subsequent collection."""
+    return {
+        'storage_state': storage_state,
+        'locale': 'zh-CN',
+        'timezone_id': os.environ.get('JOB_HUNTER_BROWSER_TIMEZONE', 'Asia/Shanghai'),
+        'viewport': {'width': 1440, 'height': 900},
+        'screen': {'width': 1920, 'height': 1080},
+        'device_scale_factor': 1,
+        'is_mobile': False,
+        'has_touch': False,
+    }
+
+
 def browser_launch(playwright, headless):
     failures = []
     for options in [{"channel": "msedge"}, {"channel": "chrome"}, {}]:
         try:
-            return playwright.chromium.launch(headless=headless, **options)
+            return playwright.chromium.launch(headless=headless, args=['--disable-blink-features=AutomationControlled'], **options)
         except Exception:
             failures.append(options)
     raise RuntimeError("浏览器启动失败，请执行 python -m playwright install chromium")
@@ -30,11 +49,24 @@ def is_authenticated(page, source):
     return False
 
 
-def check_auth(page, source):
-    if source["login"] and not is_authenticated(page, source):
+def check_auth(page, source, require_account=True):
+    # Only visible, specific challenge elements count; hidden widgets are common.
+    challenge = page.locator('#challenge-form:visible, .cf-challenge:visible, iframe[src*="captcha"]:visible, iframe[src*="challenge-platform"]:visible')
+    heading = page.get_by_role('heading', name='安全验证', exact=True).or_(page.get_by_role('heading', name='人机验证', exact=True))
+    if challenge.count() or (heading.count() and heading.first.is_visible()):
+        raise AuthRequired('页面出现人工验证，已暂停该来源；请在浏览器中完成验证后重试')
+    if require_account and source["login"] and not is_authenticated(page, source):
         raise AuthRequired("需要重新登录，已暂停该来源任务")
     if any(word in page.url.lower() for word in ["/verify", "/captcha", "/security-check", "/login"]):
         raise AuthRequired("页面要求认证或验证，请在浏览器中处理后重试")
+
+
+def navigate(page, url, source, timeout=45000):
+    response = page.goto(url, wait_until='domcontentloaded', timeout=timeout)
+    if response and response.status == 429:
+        raise RateLimited('来源返回 HTTP 429，已停止本轮访问；请降低频率并稍后重试')
+    # Account widgets may appear only after the SPA list has finished loading.
+    check_auth(page, source, require_account=False)
 
 
 def collect(page, source, companies, check_enabled, keywords=(), progress=None, on_batch=None, resume=None, detail_cache=None):
@@ -54,8 +86,12 @@ def collect(page, source, companies, check_enabled, keywords=(), progress=None, 
     if sid == "deepseek":
         items=[]
         if not resumed:
-            page.goto(source["url"], wait_until="domcontentloaded", timeout=45000)
-            page.locator('a[href*="#/job/"]').first.wait_for(timeout=20000)
+            navigate(page, source['url'], source)
+            try:
+                page.locator('a[href*="#/job/"]').first.wait_for(timeout=20000)
+            except Exception:
+                check_auth(page, source)
+                raise
             items = page.locator('a[href*="#/job/"]').evaluate_all("els => els.map(a => ({url:a.href,title:a.querySelector('h2')?.innerText || '',text:a.innerText}))")
         for item in items:
             if not item["title"]:
@@ -78,14 +114,17 @@ def collect(page, source, companies, check_enabled, keywords=(), progress=None, 
                 publish([job],'detail');report(f'已复用详情 {index+1}/{len(jobs)}');continue
             detail = page.context.new_page()
             try:
-                detail.goto(job["url"], wait_until="domcontentloaded", timeout=30000)
+                navigate(detail, job['url'], source, timeout=30000)
                 detail.get_by_text("职位描述", exact=False).first.wait_for(timeout=10000)
                 text = detail.locator("body").inner_text()
                 start = text.find("职位描述")
                 job["description"] = text[start:].split("\n职位信息", 1)[0][:30000] if start >= 0 else ""
                 if job['description']:
                     job['description_kind']='full';job['detail_fetched_at']=datetime.now(timezone.utc).isoformat(timespec='seconds')
+            except (AuthRequired, RateLimited):
+                raise
             except Exception:
+                check_auth(detail, source)
                 pass  # Listing remains useful; missing description is visible in the UI.
             finally:
                 detail.close()
@@ -101,7 +140,11 @@ def collect(page, source, companies, check_enabled, keywords=(), progress=None, 
         if not check_enabled():
             raise CollectionStopped("来源已取消，任务停止")
         url = source['url'] + ('?' + urlencode({'keywords': keyword}) if keyword else '') if sid == 'bytedance' else f'https://www.zhipin.com/web/geek/job?query={quote(" ".join(filter(None, [company, keyword])))}'
-        page.goto(url, wait_until="domcontentloaded", timeout=45000)
+        if source['login']:
+            page.wait_for_timeout(1000)
+            if not check_enabled():
+                raise CollectionStopped('采集已取消')
+        navigate(page, url, source)
         report(f'正在等待职位列表，关键词：{keyword or "默认列表"}')
         selector = 'a[href*="/position/"][href*="/detail"]' if sid == "bytedance" else '.job-card-wrapper'
         try:
@@ -142,7 +185,13 @@ def collect(page, source, companies, check_enabled, keywords=(), progress=None, 
             if later.count() and later.first.is_visible():
                 later.first.click(timeout=5000)
             try:
+                if source['login']:
+                    page.wait_for_timeout(1000)
+                    if not check_enabled():
+                        raise CollectionStopped('采集已取消')
                 next_button.click(timeout=10000)
+            except CollectionStopped:
+                raise
             except Exception as exc:
                 blockers=[line.strip() for line in str(exc).splitlines() if 'intercepts pointer events' in line]
                 reason=' '.join(blockers[-2:])[:300] if blockers else str(exc).splitlines()[0]
@@ -167,10 +216,12 @@ def collect(page, source, companies, check_enabled, keywords=(), progress=None, 
                 publish([job],'detail');report(f'已复用详情 {index+1}/{min(len(jobs),100)}');continue
             detail = page.context.new_page()
             try:
-                detail.goto(job['url'], wait_until='domcontentloaded', timeout=30000)
+                navigate(detail, job['url'], source, timeout=30000)
                 detail.locator('.jobDetail .block-content').first.wait_for(timeout=15000)
                 job['description'] = '\n\n'.join(detail.locator('.jobDetail .block-title, .jobDetail .block-content').all_inner_texts())[:30000]
                 job['description_kind']='full';job['detail_fetched_at']=datetime.now(timezone.utc).isoformat(timespec='seconds')
+            except (AuthRequired, RateLimited):
+                raise
             except Exception:
                 check_auth(detail, source)
                 # Keep the observed listing description; never substitute recommended jobs.

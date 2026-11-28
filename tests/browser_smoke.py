@@ -7,7 +7,7 @@ from http.server import ThreadingHTTPServer
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from src.adapters import browser_launch, collect, is_authenticated
+from src.adapters import AuthRequired, RateLimited, browser_context_options, browser_launch, check_auth, collect, is_authenticated, navigate
 from src.catalog import DEFAULTS
 from src.server import make_handler
 from src.storage import Store
@@ -206,8 +206,32 @@ def main():
                 page.get_by_role("button", name="删除订阅", exact=True).click()
                 page.get_by_text("把一组规则保存下来", exact=True).wait_for()
                 # Exercise adapter parsing in a real browser with deterministic pages.
-                fixture_context = browser.new_context()
+                fixture_context = browser.new_context(**browser_context_options())
                 fixture_page = fixture_context.new_page()
+                observed=fixture_page.evaluate('''() => ({language:navigator.language,timezone:Intl.DateTimeFormat().resolvedOptions().timeZone,viewport:[innerWidth,innerHeight],screen:[screen.width,screen.height],dpr:devicePixelRatio,ua:navigator.userAgent})''')
+                assert observed['language']=='zh-CN'
+                assert observed['timezone']==browser_context_options()['timezone_id']
+                assert observed['viewport']==[1440,900] and observed['screen']==[1920,1080] and observed['dpr']==1
+                (artifacts/'browser-environment.json').write_text(json.dumps(observed,ensure_ascii=False,indent=2),encoding='utf-8')
+                public={'id':'deepseek','login':False}
+                fixture_page.set_content('<p>岗位职责包含安全验证流程设计</p><div id="challenge-form" hidden></div>')
+                check_auth(fixture_page,public)
+                for html in ['<form id="challenge-form">challenge</form>','<h1>安全验证</h1>']:
+                    fixture_page.set_content(html)
+                    try:
+                        check_auth(fixture_page,public)
+                    except AuthRequired:
+                        pass
+                    else:
+                        raise AssertionError('Visible challenge was not paused')
+                fixture_context.route('**/*',lambda route:route.fulfill(status=429,body='Too many requests'))
+                try:
+                    navigate(fixture_page,'https://fixture.test/limited',public)
+                except RateLimited:
+                    pass
+                else:
+                    raise AssertionError('HTTP 429 was not stopped')
+                fixture_context.unroute('**/*')
                 fixture_context.route('**/*', lambda route: route.fulfill(content_type='text/html; charset=utf-8', body='<a href="https://fixture.test/#/job/one"><h2>Python工程师</h2><div>研发</div>北京市 杭州市</a><div>职位描述</div><p>Python模型训练</p>'))
                 events=[]
                 parsed = collect(fixture_page, {"id":"deepseek","url":"https://fixture.test/","login":False}, ["DeepSeek"], lambda:True,on_batch=lambda rows,phase:events.append((phase,[dict(r) for r in rows])))

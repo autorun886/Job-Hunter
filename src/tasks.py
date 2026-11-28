@@ -7,7 +7,7 @@ import hashlib
 from urllib.parse import urlsplit
 from datetime import datetime, timezone
 
-from .adapters import AuthRequired, CollectionStopped, browser_launch, check_auth, collect, is_authenticated
+from .adapters import AuthRequired, CollectionStopped, RateLimited, browser_context_options, browser_launch, check_auth, collect, is_authenticated
 from .catalog import SOURCES
 from .rules import evaluate
 from .sessions import SessionStore
@@ -142,7 +142,7 @@ class Tasks:
             from playwright.sync_api import sync_playwright
             with sync_playwright() as p:
                 browser = browser_launch(p, headless=not login)
-                context = browser.new_context(storage_state=self.sessions.load(sid), locale="zh-CN")
+                context = browser.new_context(**browser_context_options(self.sessions.load(sid)))
                 page = context.new_page()
                 if login:
                     page.goto(source["url"], wait_until="domcontentloaded", timeout=45000)
@@ -190,6 +190,9 @@ class Tasks:
         except AuthRequired as exc:
             self.store.set_source(sid, "needs_login", str(exc))
             self.store.finish_run(run, "needs_login", str(exc), error_code='AUTH_REQUIRED')
+        except RateLimited as exc:
+            self.store.set_source(sid, 'error', str(exc))
+            self.store.finish_run(run, 'error', str(exc), error_code='RATE_LIMITED')
         except CollectionStopped as exc:
             self.store.set_source(sid, "idle", str(exc))
             self.store.finish_run(run, "stopped", str(exc), error_code='CANCELLED')
