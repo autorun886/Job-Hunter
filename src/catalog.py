@@ -50,6 +50,10 @@ SOURCES = [
 
 DEFAULTS = {"companies": ["DeepSeek", "字节跳动"], "sources": ["deepseek", "bytedance"], "query": "", "city": "", "rules": [], "mode": "all", "interval_minutes": 360, "auto_refresh": True, "collection_keywords": [],'preset':'','match_categories':[],'exclude_ignored':True,'only_new':False,'since':'','workflow_status':'','query_mode':'smart','sort':'relevance'}
 SOURCES.extend([
+    {'id':'mihoyo','name':'米哈游社招官网','url':'https://jobs.mihoyo.com/#/position','companies':['米哈游'],'company':'米哈游','adapter':'mihoyo','login':False,'recruitment_type':'social'},
+    {'id':'ctrip','name':'携程社招官网','url':'https://job.ctrip.com/#/experienced/jobList','companies':['携程'],'company':'携程','adapter':'ctrip','login':False,'recruitment_type':'social','recruitment_category':1},
+    {'id':'ctrip-campus','name':'携程校招官网','url':'https://job.ctrip.com/#/campus/jobList?kind=1','companies':['携程'],'company':'携程','adapter':'ctrip','login':False,'recruitment_type':'campus','recruitment_category':2},
+    {'id':'sensetime','name':'商汤社招官网','url':'https://hr-jobs.sensetime.com/exp/','companies':['商汤科技'],'company':'商汤科技','adapter':'feishu','login':False,'recruitment_type':'social'},
     {'id':'xiaomi','name':'小米社招官网','url':'https://hr.xiaomi.com/website/opportunities.html','companies':['小米','小米汽车'],'company':'小米','adapter':'xiaomi','login':False,'recruitment_code':1,'recruitment_type':'social'},
     {'id':'xiaomi-campus','name':'小米校招官网','url':'https://hr.xiaomi.com/website/opportunities.html','companies':['小米','小米汽车'],'company':'小米','adapter':'xiaomi','login':False,'recruitment_code':2,'recruitment_type':'campus'},
     {'id':'xiaomi-intern','name':'小米实习官网','url':'https://hr.xiaomi.com/website/opportunities.html','companies':['小米','小米汽车'],'company':'小米','adapter':'xiaomi','login':False,'recruitment_code':3,'recruitment_type':'intern'},

@@ -8,6 +8,7 @@ from .tencent import collect as collect_tencent
 from .didi import collect as collect_didi
 from .enterprise import collect as collect_enterprise
 from .kuaishou import collect as collect_kuaishou
+from .mihoyo import collect as collect_mihoyo
 
 REGISTRY = {
     'deepseek': collect_deepseek,
@@ -22,6 +23,8 @@ REGISTRY = {
     'netease': collect_enterprise,
     'kuaishou': collect_kuaishou,
     'jd': collect_enterprise,
+    'ctrip': collect_enterprise,
+    'mihoyo': collect_mihoyo,
     'xiaomi': collect_enterprise,
     'xiaohongshu': collect_enterprise,
 }

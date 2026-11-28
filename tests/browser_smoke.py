@@ -350,6 +350,21 @@ def main():
                 assert [j['external_id'] for j in parsed]==['1','2']
                 assert all(j['location']=='北京' and j['description_kind']=='full' for j in parsed)
                 assert observed_requests[-1]['name']==['逆向'] and observed_requests[-1]['pageNum']==['2']
+                fixture_context.unroute('**/*')
+                ctrip_requests=[]
+                def ctrip_route(route):
+                    if route.request.url.endswith('/api/hrrecruit/getJobAd'):
+                        body=route.request.post_data_json;ctrip_requests.append(body)
+                        number=int(body.get('pager',{}).get('index','1'))
+                        data={'retCode':'201','retValue':{'total':21,'recruitJobAdList':[{'fromId':f'MJ{number}','jobTitle':'2027届秋招研发','cityName':'上海','requirements':'<p>职位描述</p><p>研发</p><p>任职资格</p><p>本科 Python</p>'}]}}
+                        route.fulfill(content_type='application/json',body=json.dumps(data))
+                    else:route.fulfill(content_type='text/html; charset=utf-8',body='<script>fetch("/api/hrrecruit/getJobAd",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({pager:{index:"1"}})})</script>携程招聘')
+                fixture_context.route('**/*',ctrip_route)
+                source={'id':'ctrip-campus','adapter':'ctrip','company':'携程','url':'https://fixture.test/campus','login':False,'recruitment_type':'campus','recruitment_category':2}
+                parsed=collect(fixture_page,source,['携程'],lambda:True)
+                assert [j['external_id'] for j in parsed]==['MJ1','MJ2']
+                assert all(j['description_kind']=='full' for j in parsed)
+                assert ctrip_requests[-1]['condition']['category']==2
                 fixture_page.set_content('<div>请登录</div>')
                 assert not is_authenticated(fixture_page, {'id':'boss'})
                 fixture_page.set_content('<div class="nav-figure"><img src="data:," alt="用户头像"></div>')

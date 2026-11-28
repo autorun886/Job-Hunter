@@ -17,6 +17,21 @@ def names(values):
     return ' / '.join(dict.fromkeys(plain(v.get('name') if isinstance(v,dict) else v) for v in values if v))
 
 
+def browser_json(page,path,body):
+    """Use the official page's normal browser transport and anonymous session."""
+    result=page.evaluate('''async ({path,body})=>{
+      const response=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+      const url=new URL(response.url);let data=null;
+      try{data=await response.json()}catch{}
+      return {status:response.status,url:url.hostname+url.pathname,data};
+    }''',{'path':path,'body':body})
+    if result['status']==429:raise RateLimited('来源返回 HTTP 429，已停止本轮访问')
+    if result['status'] in (401,403) or 'verify.' in result['url'] or '/captcha' in result['url']:
+        raise AuthRequired('来源要求人工验证，已暂停该来源')
+    if result['status']!=200 or not isinstance(result['data'],dict):raise RuntimeError('浏览器未返回有效职位数据，保留已保存结果')
+    return result['data']
+
+
 def request_json(page,url,body=None,params=None,form=None,allow_list=False):
     try:
         if form is not None:response=page.request.post(url,form=form,timeout=30000)
@@ -79,6 +94,21 @@ def fetch(page,source,number,keyword,state):
         def parse(r):
             return normalize(source,r,r.get('id'),r.get('name'),root+'/job-detail.html?'+urlencode({'id':r.get('id'),'lang':'zh'}),
                              r.get('description'),r.get('requirement'),names(r.get('workPlaceNameList')),names([r.get('firstDepName'),r.get('productName')]),plain(r.get('reqEducationName')),plain(r.get('reqWorkYearsName')))
+    elif kind=='ctrip':
+        if not state.get('ready'):
+            with page.expect_response(lambda r:'/api/hrrecruit/getJobAd' in r.url,timeout=45000):
+                navigate(page,source['url'],source)
+            state['ready']=True
+        body={'condition':{'fromId':[],'keyword':keyword,'kind':['1'] if source['recruitment_category']==2 else [],'country':[],'city':[],'bucode':[],'jobFamilyCode':[],'jobFamilyGroupCode':[],'category':source['recruitment_category']},'pager':{'index':str(number),'size':'20'},'head':{'language':'zh_CN','version':'1'}}
+        payload=browser_json(page,'/api/hrrecruit/getJobAd',body)
+        if str(payload.get('retCode'))!='201':raise RuntimeError('携程来源未返回有效职位列表')
+        data=payload.get('retValue') or {};rows=data.get('recruitJobAdList');total=data.get('total')
+        def parse(r):
+            description=plain(r.get('requirements'));heading=re.search(r'任职资格|任职要求|职位要求|我们期望你|你需要具备',description)
+            duty,requirements=(description[:heading.start()],description[heading.end():]) if heading else ('',description)
+            job=normalize(source,r,r.get('fromId'),r.get('jobTitle'),root+'/#/'+('campus' if source['recruitment_category']==2 else 'experienced')+'/job-detail/'+str(r.get('fromId')),r.get('duty') or duty,requirements,plain(r.get('cityName')),names([r.get('buName'),r.get('jobFamilyGroupName')]))
+            job['recruitment_type']=source['recruitment_type']
+            return job
     elif kind=='xiaomi':
         payload=request_json(page,root+'/website/api/agent/searchJobPage',params={'keyword':keyword,'cityZhNames':'','pageSize':20,'pageNum':number,'type':source['recruitment_code']})
         if payload.get('code')!=0:raise RuntimeError('小米来源未返回有效职位列表')
