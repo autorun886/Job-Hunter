@@ -1,6 +1,6 @@
 # 来源接入与扩展指南
 
-当前有 38 个官方职位来源，另有 BOSS 采集适配器、待接入的猎聘和百度入口。公司目录与来源独立：目录中的其他公司仍需增加适配器。原计划的后续重点包括拼多多、宇树等独立招聘系统，以及百度入口问题的确认。
+当前有 42 个官方职位来源，另有 BOSS 采集适配器、待接入的猎聘和百度入口。公司目录与来源独立：目录中的其他公司仍需增加适配器。原计划的后续重点包括拼多多、宇树等独立招聘系统，以及百度入口问题的确认。
 
 ## 已注册来源
 
@@ -39,6 +39,10 @@
 | `ctrip` | [携程社招](https://job.ctrip.com/#/experienced/jobList) | ctrip | 携程，含标题明确的实习职位 |
 | `ctrip-campus` | [携程校招](https://job.ctrip.com/#/campus/jobList?kind=1) | ctrip | 携程，应届校招生 |
 | `sensetime` | [商汤社招](https://hr-jobs.sensetime.com/exp/) | feishu | 商汤科技 |
+| `papergames` | [叠纸社招](https://career.papegames.com/social/position/list) | feishu | 叠纸游戏，含明确标注的实习岗位 |
+| `papergames-campus` | [叠纸校招](https://career.papegames.com/campus/position/list) | feishu | 叠纸游戏，校招正式与实习按职位标签区分 |
+| `momenta` | [Momenta社招](https://momenta.jobs.feishu.cn/talent) | feishu | Momenta |
+| `momenta-campus` | [Momenta校招与实习](https://momenta.jobs.feishu.cn/campus) | feishu | Momenta，Mstar、校招、日常实习等项目 |
 | `xiaomi` | [小米社招](https://hr.xiaomi.com/website/opportunities.html) | xiaomi | 小米 / 按职位证据筛选小米汽车 |
 | `xiaomi-campus` | [小米校招](https://hr.xiaomi.com/website/opportunities.html) | xiaomi | 小米 / 小米汽车 |
 | `xiaomi-intern` | [小米实习](https://hr.xiaomi.com/website/opportunities.html) | xiaomi | 小米 / 小米汽车 |
@@ -213,3 +217,22 @@ python client.py search --companies 小红书 --source-mode auto --recruitment-t
 | 商汤社招 | 101 | 16 | 1 |
 
 本地逆向方案命中 12 条，携程校招和秋招交集为 41 条。商汤“安全”查询的 16 条岗位已补充完整详情。59 项自动化测试与浏览器回归通过，覆盖携程页面内请求、分页、类型参数、人工验证与限流，以及米哈游的描述命中、去重、详情、有效空结果与续跑。
+
+## 第五批实测：叠纸游戏、Momenta
+
+2026-11-29，分别接入两家公司的社招及校招入口，复用飞书适配器。选择意向公司即可自动关联这四个来源，也能逐个暂停。支持 API 公司别名 `papergames`、`momenta`。
+
+职位卡片的招聘项目元信息现在保存为 `recruitment_label`，不从职责正文推断招聘类型。实习标签优先于宽泛的应届标题或校招入口；叠纸的“2027校园招聘（秋季返场）”属于明确秋招证据。Momenta 的 Mstar、2027届校园招聘、日常实习等项目分别保留，未明确标注春秋批次的职位保持“批次未注明”。
+
+通过产品 API 分别发起默认列表采集，并定向更新叠纸、Momenta 社招的“安全”和校招入口的“实习”。原站关键词也可能匹配描述，搜索“实习”返回的岗位仍按每个职位自己的标题、项目标签分类。默认列表每词最多十页，当前社招入口各有超过一百个岗位，本轮采集仅代表预算内已观察结果。列表职责摘要与完整详情分别标记。
+
+第四范式候选校招入口本轮显示零结果，云深处校招页面多次超时，均未加入已接入数量。四个新增来源均抽样打开原始详情链接，标题一致且职责、任职要求区块可见。61 项单元测试及浏览器回归通过，覆盖自动关联、单独取消、招聘项目标签、实习识别和秋季返场分类。
+
+| 来源 | 已保存记录 | 完整详情 | 缺少描述 |
+| --- | ---: | ---: | ---: |
+| 叠纸社招 | 102 | 6 | 0 |
+| 叠纸校招 | 24 | 9 | 0 |
+| Momenta社招 | 117 | 45 | 3 |
+| Momenta校招与实习 | 33 | 26 | 0 |
+
+合计 276 条来源记录，其中 86 条有完整详情，其余保留列表摘要或明确标记缺失。叠纸校招入口的 24 条记录均有明确秋招证据，含 23 条校招正式岗位和 1 条实习；Momenta 校招入口为 16 条校招、17 条实习。不同入口仍分别保存，不将此总数等同于全网去重职位数。

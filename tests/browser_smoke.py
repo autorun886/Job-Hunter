@@ -311,6 +311,14 @@ def main():
                 assert parsed[0]['location']=='上海'
                 assert parsed[0]['description']=='Python算法研发'
                 fixture_context.unroute('**/*')
+                fixture_context.route('**/*', lambda route: route.fulfill(content_type='text/html; charset=utf-8', body='<a href="https://fixture.test/position/intern/detail"><div class="positionItem-title-text">2027届算法工程师</div><div class="positionItem-subTitle"><span>北京</span><span>日常实习生</span></div><div class="positionItem-jobDesc">研发秋季场景识别</div></a>'))
+                parsed = collect(fixture_page, {'id':'momenta-campus','adapter':'feishu','company':'Momenta','url':'https://fixture.test/','login':False}, ['Momenta'], lambda:True)
+                from src.recruitment import classify
+                assert classify(parsed[0])['type']=='intern'
+                assert classify(parsed[0])['season']=='unspecified'
+                assert '日常实习生' in parsed[0]['recruitment_label']
+                assert '场景识别' not in parsed[0]['recruitment_label']
+                fixture_context.unroute('**/*')
                 pagination_fixture='''<html><meta charset="utf-8"><body>
                 <a id="job" href="https://fixture.test/position/one/detail"><div class="positionItem-title-text">第一页工程师</div><div class="positionItem-subTitle"><span>上海</span></div><div class="positionItem-jobDesc">岗位职责</div></a>
                 <button class="atsx-pagination-next" onclick="document.querySelector('#job').href='https://fixture.test/position/two/detail';document.querySelector('.positionItem-title-text').textContent='第二页工程师';this.remove()">下一页</button>

@@ -50,6 +50,10 @@ SOURCES = [
 
 DEFAULTS = {"companies": ["DeepSeek", "字节跳动"], "sources": ["deepseek", "bytedance"], "query": "", "city": "", "rules": [], "mode": "all", "interval_minutes": 360, "auto_refresh": True, "collection_keywords": [],'preset':'','match_categories':[],'exclude_ignored':True,'only_new':False,'since':'','workflow_status':'','query_mode':'smart','sort':'relevance'}
 SOURCES.extend([
+    {'id':'momenta','name':'Momenta社招官网','url':'https://momenta.jobs.feishu.cn/talent','companies':['Momenta'],'company':'Momenta','adapter':'feishu','login':False,'recruitment_type':'social'},
+    {'id':'momenta-campus','name':'Momenta校招与实习官网','url':'https://momenta.jobs.feishu.cn/campus','companies':['Momenta'],'company':'Momenta','adapter':'feishu','login':False,'recruitment_type':'campus'},
+    {'id':'papergames','name':'叠纸游戏社招官网','url':'https://career.papegames.com/social/position/list','companies':['叠纸游戏'],'company':'叠纸游戏','adapter':'feishu','login':False,'recruitment_type':'social'},
+    {'id':'papergames-campus','name':'叠纸游戏校招官网','url':'https://career.papegames.com/campus/position/list','companies':['叠纸游戏'],'company':'叠纸游戏','adapter':'feishu','login':False,'recruitment_type':'campus'},
     {'id':'mihoyo','name':'米哈游社招官网','url':'https://jobs.mihoyo.com/#/position','companies':['米哈游'],'company':'米哈游','adapter':'mihoyo','login':False,'recruitment_type':'social'},
     {'id':'ctrip','name':'携程社招官网','url':'https://job.ctrip.com/#/experienced/jobList','companies':['携程'],'company':'携程','adapter':'ctrip','login':False,'recruitment_type':'social','recruitment_category':1},
     {'id':'ctrip-campus','name':'携程校招官网','url':'https://job.ctrip.com/#/campus/jobList?kind=1','companies':['携程'],'company':'携程','adapter':'ctrip','login':False,'recruitment_type':'campus','recruitment_category':2},

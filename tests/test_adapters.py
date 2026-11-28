@@ -6,6 +6,13 @@ from src.catalog import SOURCES
 
 
 class AdapterTests(unittest.TestCase):
+    def test_new_company_sources_are_automatic_and_individually_optional(self):
+        from src.domain import automatic_sources, COMPANY_ALIASES
+        expected={'momenta','momenta-campus','papergames','papergames-campus'}
+        self.assertEqual(set(automatic_sources(['Momenta','叠纸游戏'])),expected)
+        self.assertEqual(set(automatic_sources(['Momenta'],disabled=['momenta-campus'])),{'momenta'})
+        self.assertEqual(COMPANY_ALIASES['papergames'],'叠纸游戏')
+
     def test_xiaomi_type_paging_and_full_job_links(self):
         page=MagicMock();requests=[]
         def get(url,params,timeout):

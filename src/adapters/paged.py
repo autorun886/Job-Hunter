@@ -46,7 +46,7 @@ def collect(page, source, companies, check_enabled, keywords=(), progress=None, 
             if not check_enabled():
                 raise CollectionStopped("来源已取消，任务停止")
             if is_feishu:
-                items = page.locator(selector).evaluate_all("els => els.map(a => ({url:a.href,title:a.querySelector('.positionItem-title-text,h2,h3,[class*=title]')?.innerText || a.innerText.split('\\n')[0],location:a.querySelector('.positionItem-subTitle > span')?.innerText || '',department:a.querySelector('[class*=infoText-category]')?.innerText || '',description:a.querySelector('.positionItem-jobDesc')?.innerText || '',text:a.innerText}))")
+                items = page.locator(selector).evaluate_all("els => els.map(a => ({url:a.href,title:a.querySelector('.positionItem-title-text,h2,h3,[class*=title]')?.innerText || a.innerText.split('\\n')[0],location:a.querySelector('.positionItem-subTitle > span')?.innerText || '',department:a.querySelector('[class*=infoText-category]')?.innerText || '',description:a.querySelector('.positionItem-jobDesc')?.innerText || '',recruitment_label:a.querySelector('.positionItem-subTitle')?.innerText || '',text:a.innerText}))")
             else:
                 items = page.locator(selector).evaluate_all("els => els.map(a => ({url:a.querySelector('a[href*=job_detail]')?.href || '',title:a.querySelector('.job-name')?.innerText || '',company:a.querySelector('.company-name')?.innerText || '',location:a.querySelector('.job-area')?.innerText || '',salary:a.querySelector('.salary')?.innerText || '',text:a.innerText}))")
             new = 0
@@ -59,7 +59,7 @@ def collect(page, source, companies, check_enabled, keywords=(), progress=None, 
                     continue  # Never assign a keyword-search result to the requested company by assumption.
                 seen.add(item["url"])
                 new += 1
-                job={"external_id": hashlib.sha256(item["url"].split("?")[0].encode()).hexdigest(), "company": actual_company, "title": item["title"], "description": item.get("description", ""),'description_kind':'listing', 'listing_description':item.get('description',''), "department": item.get("department", ""), "location": item.get("location", ""), "salary": item.get("salary", ""), "url": item["url"], "listing_text": item["text"]}
+                job={"external_id": hashlib.sha256(item["url"].split("?")[0].encode()).hexdigest(), "company": actual_company, "title": item["title"], "description": item.get("description", ""),'description_kind':'listing', 'listing_description':item.get('description',''), "department": item.get("department", ""), "location": item.get("location", ""), "salary": item.get("salary", ""), "url": item["url"], "listing_text": item["text"], "recruitment_label": item.get("recruitment_label", "")}
                 jobs.append(job);batch.append(job)
             publish(batch,'listing')
             report(f'已读取第 {page_number+1} 页，累计 {len(jobs)} 条，关键词：{keyword or "默认列表"}')

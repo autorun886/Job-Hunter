@@ -6,6 +6,16 @@ from src.search_config import normalize_filters
 
 
 class RecruitmentTests(unittest.TestCase):
+    def test_project_metadata_distinguishes_internships_and_returning_autumn(self):
+        row=classify({'source':'momenta-campus','title':'2027届算法工程师','recruitment_label':'北京 日常实习生'})
+        self.assertEqual(row['type'],'intern')
+        self.assertEqual(row['type_origin'],'field')
+        self.assertEqual(row['season'],'unspecified')
+        row=classify({'source':'papergames-campus','title':'技术美术','recruitment_label':'上海 校招 正式 2027校园招聘（秋季返场）'})
+        self.assertEqual(row['type'],'campus');self.assertEqual(row['season'],'autumn')
+        self.assertEqual(row['season_origin'],'field')
+        self.assertEqual(classify({'title':'秋季场景美术师'})['season'],'unspecified')
+
     def test_type_and_season_have_separate_evidence(self):
         job=classify({'title':'2027届算法工程师'})
         self.assertEqual(job['type'],'campus');self.assertEqual(job['season'],'unspecified')

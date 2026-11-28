@@ -15,6 +15,7 @@ def classify(job):
     if origin=='missing':kind='unspecified'
     # A specific internship title takes precedence over a broad campus portal.
     if re.search(r'实习|\bintern(?:ship)?\b',title,re.I):kind='intern';origin='title'
+    elif kind=='unspecified' and re.search(r'实习|\bintern(?:ship)?\b',label,re.I):kind='intern';origin='field'
     elif kind=='unspecified' and re.search(r'校招|校园|应届|20\d{2}届|\bgraduate\b',title,re.I):kind='campus';origin='title'
     if kind=='unspecified':
         for key,pattern in [('intern',r'实习|intern'),('campus',r'校招|校园|应届|graduate'),('social',r'社招|社会招聘|experienced')]:
@@ -26,8 +27,8 @@ def classify(job):
     if season_origin=='missing':
         season='unspecified'
         for text,where in [(label,'field'),(title,'title')]:
-            if re.search(r'秋招|秋季(?:校园)?招聘|autumn\s+recruit|fall\s+recruit',text,re.I):season='autumn';season_origin=where;break
-            if re.search(r'春招|春季(?:校园)?招聘|spring\s+recruit',text,re.I):season='spring';season_origin=where;break
+            if re.search(r'秋招|秋季(?:(?:校园)?招聘|返场|补录)|autumn\s+recruit|fall\s+recruit',text,re.I):season='autumn';season_origin=where;break
+            if re.search(r'春招|春季(?:(?:校园)?招聘|返场|补录)|spring\s+recruit',text,re.I):season='spring';season_origin=where;break
     evidence=label or (title if origin=='title' or season_origin=='title' else source.get('name','') if origin=='source' else '官网招聘类型字段：'+TYPES[kind] if origin=='field' else '')
     return {'type':kind,'type_label':TYPES[kind],'type_origin':origin,'season':season,'season_label':SEASONS[season],'season_origin':season_origin,'evidence':evidence}
 
