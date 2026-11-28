@@ -50,6 +50,11 @@ SOURCES = [
 
 DEFAULTS = {"companies": ["DeepSeek", "字节跳动"], "sources": ["deepseek", "bytedance"], "query": "", "city": "", "rules": [], "mode": "all", "interval_minutes": 360, "auto_refresh": True, "collection_keywords": [],'preset':'','match_categories':[],'exclude_ignored':True,'only_new':False,'since':'','workflow_status':'','query_mode':'smart','sort':'relevance'}
 SOURCES.extend([
+    {'id':'sunborn','name':'散爆网络社招官网','url':'https://jobs.sunborngame.com/social-recruitment/micateam/142158/#/jobs','companies':['散爆网络'],'company':'散爆网络','adapter':'moka','login':False,'recruitment_type':'social'},
+    {'id':'sunborn-campus','name':'散爆网络校招与实习官网','url':'https://jobs.sunborngame.com/campus-recruitment/micateam/146166#/jobs','companies':['散爆网络'],'company':'散爆网络','adapter':'moka','login':False,'recruitment_type':'campus'},
+    {'id':'shiyue','name':'诗悦网络社招官网','url':'https://app.mokahr.com/social-recruitment/shiyuehr/72054#/jobs','companies':['诗悦网络'],'company':'诗悦网络','adapter':'moka','login':False,'recruitment_type':'social'},
+    {'id':'shiyue-campus','name':'诗悦网络校招官网','url':'https://campus.shiyue.com/campus-recruitment/shiyuehr/72055#/jobs','companies':['诗悦网络'],'company':'诗悦网络','adapter':'moka','login':False,'recruitment_type':'campus'},
+    {'id':'mobvoi','name':'出门问问招聘官网','url':'https://mobvoi.jobs.feishu.cn/index/','companies':['出门问问'],'company':'出门问问','adapter':'feishu','login':False},
     {'id':'momenta','name':'Momenta社招官网','url':'https://momenta.jobs.feishu.cn/talent','companies':['Momenta'],'company':'Momenta','adapter':'feishu','login':False,'recruitment_type':'social'},
     {'id':'momenta-campus','name':'Momenta校招与实习官网','url':'https://momenta.jobs.feishu.cn/campus','companies':['Momenta'],'company':'Momenta','adapter':'feishu','login':False,'recruitment_type':'campus'},
     {'id':'papergames','name':'叠纸游戏社招官网','url':'https://career.papegames.com/social/position/list','companies':['叠纸游戏'],'company':'叠纸游戏','adapter':'feishu','login':False,'recruitment_type':'social'},

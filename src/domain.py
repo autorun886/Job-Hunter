@@ -10,6 +10,7 @@ COMPANY_ALIASES.update({'alibaba':'阿里巴巴','aliyun':'阿里云','taotian':
 COMPANY_ALIASES.update({'xiaomi':'小米','xiaohongshu':'小红书','rednote':'小红书'})
 COMPANY_ALIASES.update({'mihoyo':'米哈游','ctrip':'携程','trip.com':'携程','sensetime':'商汤科技'})
 COMPANY_ALIASES['papergames']='叠纸游戏'
+COMPANY_ALIASES.update({'sunborn':'散爆网络','shiyue':'诗悦网络','mobvoi':'出门问问'})
 SOURCE_ALIASES = {name.casefold():s['id'] for s in SOURCES for name in [s['id'],s['name'],s['name'].replace(' ','')]}
 SOURCE_ALIASES['字节官网']='bytedance'
 BUSINESS_UNITS = {

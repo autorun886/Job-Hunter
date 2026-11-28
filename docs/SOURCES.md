@@ -1,6 +1,6 @@
 # 来源接入与扩展指南
 
-当前有 42 个官方职位来源，另有 BOSS 采集适配器、待接入的猎聘和百度入口。公司目录与来源独立：目录中的其他公司仍需增加适配器。原计划的后续重点包括拼多多、宇树等独立招聘系统，以及百度入口问题的确认。
+当前有 47 个官方职位来源，另有 BOSS 采集适配器、待接入的猎聘和百度入口。公司目录与来源独立：目录中的其他公司仍需增加适配器。原计划的后续重点包括拼多多、宇树等独立招聘系统，以及百度入口问题的确认。
 
 ## 已注册来源
 
@@ -43,6 +43,11 @@
 | `papergames-campus` | [叠纸校招](https://career.papegames.com/campus/position/list) | feishu | 叠纸游戏，校招正式与实习按职位标签区分 |
 | `momenta` | [Momenta社招](https://momenta.jobs.feishu.cn/talent) | feishu | Momenta |
 | `momenta-campus` | [Momenta校招与实习](https://momenta.jobs.feishu.cn/campus) | feishu | Momenta，Mstar、校招、日常实习等项目 |
+| `sunborn` | [散爆网络社招](https://jobs.sunborngame.com/social-recruitment/micateam/142158/#/jobs) | moka | 散爆网络 |
+| `sunborn-campus` | [散爆网络校招与实习](https://jobs.sunborngame.com/campus-recruitment/micateam/146166#/jobs) | moka | 散爆网络，当前观察到实习岗位 |
+| `shiyue` | [诗悦网络社招](https://app.mokahr.com/social-recruitment/shiyuehr/72054#/jobs) | moka | 诗悦网络 |
+| `shiyue-campus` | [诗悦网络校招](https://campus.shiyue.com/campus-recruitment/shiyuehr/72055#/jobs) | moka | 诗悦网络，按具体标题区分校招与实习 |
+| `mobvoi` | [出门问问招聘](https://mobvoi.jobs.feishu.cn/index/) | feishu | 出门问问，通用招聘入口，不预设招聘类型 |
 | `xiaomi` | [小米社招](https://hr.xiaomi.com/website/opportunities.html) | xiaomi | 小米 / 按职位证据筛选小米汽车 |
 | `xiaomi-campus` | [小米校招](https://hr.xiaomi.com/website/opportunities.html) | xiaomi | 小米 / 小米汽车 |
 | `xiaomi-intern` | [小米实习](https://hr.xiaomi.com/website/opportunities.html) | xiaomi | 小米 / 小米汽车 |
@@ -236,3 +241,25 @@ python client.py search --companies 小红书 --source-mode auto --recruitment-t
 | Momenta校招与实习 | 33 | 26 | 0 |
 
 合计 276 条来源记录，其中 86 条有完整详情，其余保留列表摘要或明确标记缺失。叠纸校招入口的 24 条记录均有明确秋招证据，含 23 条校招正式岗位和 1 条实习；Momenta 校招入口为 16 条校招、17 条实习。不同入口仍分别保存，不将此总数等同于全网去重职位数。
+
+## 第六批实测：散爆网络、诗悦网络、出门问问
+
+2026-11-29，新增五个入口。散爆的社招、校招独立保存；诗悦社招使用官网指向的 Moka 页面，校招使用 `campus.shiyue.com` 下的公开职位列表；出门问问使用其“加入我们”页面指向的飞书招聘站。支持公司别名 `sunborn/shiyue/mobvoi`，选择公司自动关联相应来源，各入口可分别暂停。
+
+本轮修复 Moka 翻页判断：散爆页面的“最新职位”链接位于主列表前，并在翻页时保持不变。采集和翻页检查现在共用实际职位卡片选择器，排除没有职位标题元素的推荐链接，避免误报翻页超时。浏览器回归用固定推荐链接及异步翻页验证这一场景。
+
+Moka 卡片的职位性质标签同时保留。分类说明按实际使用的标题、字段或入口展示证据，避免拿“全职”标签解释标题中的“校招”或“实习”。诗悦部分岗位虽标全职，标题明确写实习，仍识别为实习。未从 2027 届或采集月份推断秋招；出门问问通用入口没有明确社招、校招字段时保持类型未注明。
+
+通过产品 API 完成五个来源的默认采集，再用“客户端”“实习”“AI”等词补详情，并补齐诗悦校招 2027 届岗位及社招开发、测试等候选。Moka 采集词只选择预算内需要补详情的候选，仍保存已观察的公开列表。诗悦默认列表以标题为主，未补详情的岗位可能缺少描述、地点和学历；不按公司办公地址填充工作地点。详情缓存继续复用，列表更新不覆盖已取得的完整描述。
+
+五个来源均抽样打开原始详情链接，核对职位标题和详情区块。62 项单元测试与浏览器回归通过，覆盖来源自动关联、单独暂停、推荐链接干扰翻页、招聘类型及证据说明。
+
+| 来源 | 已保存记录 | 完整详情 | 缺少描述 |
+| --- | ---: | ---: | ---: |
+| 散爆社招 | 101 | 18 | 3 |
+| 散爆校招与实习 | 2 | 2 | 0 |
+| 诗悦社招 | 106 | 16 | 90 |
+| 诗悦校招 | 13 | 13 | 0 |
+| 出门问问 | 9 | 9 | 0 |
+
+合计 231 条来源记录，58 条完整详情。散爆社招包含 4 条明确实习岗位，校招入口当前两条均为实习；诗悦校招为 12 条校招、1 条实习。缺少描述的记录仍可按标题搜索，但正文技能筛选覆盖有限，应指定采集词补详情后再查询。当前没有明确春秋批次证据，均保留批次未注明。

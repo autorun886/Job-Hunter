@@ -15,6 +15,10 @@ class RecruitmentTests(unittest.TestCase):
         self.assertEqual(row['type'],'campus');self.assertEqual(row['season'],'autumn')
         self.assertEqual(row['season_origin'],'field')
         self.assertEqual(classify({'title':'秋季场景美术师'})['season'],'unspecified')
+        row=classify({'source':'shiyue-campus','title':'开发实习生-2027届','recruitment_label':'全职'})
+        self.assertEqual(row['type'],'intern');self.assertEqual(row['evidence'],'开发实习生-2027届')
+        row=classify({'source':'shiyue-campus','title':'2027届工程师','recruitment_label':'全职'})
+        self.assertEqual(row['type'],'campus');self.assertEqual(row['evidence'],'2027届工程师')
 
     def test_type_and_season_have_separate_evidence(self):
         job=classify({'title':'2027届算法工程师'})

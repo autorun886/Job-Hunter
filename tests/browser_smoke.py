@@ -329,9 +329,10 @@ def main():
                 assert [j['title'] for j in parsed]==['第一页工程师','第二页工程师']
                 fixture_context.unroute('**/*')
                 moka_fixture='''<html><meta charset="utf-8"><body>
-                <a href="#/job/first"><span class="title-fixture">逆向工程师</span><div class="info-fixture">全职 | 技术 | 北京市</div><div class="job-description-fixture">二进制分析</div></a>
+                <aside><a href="#/job/sidebar"><span class="flex1-widget">最新职位推荐</span></a></aside>
+                <a id="moka-card" href="#/job/first"><span class="title-fixture">逆向工程师</span><div class="info-fixture">全职 | 技术 | 北京市</div><div class="job-description-fixture">二进制分析</div></a>
                 <button id="moka-next" class="sd-Pagination-forward-fixture">下一页</button>
-                <script>document.querySelector('#moka-next').onclick=()=>{document.querySelector('a').remove();setTimeout(()=>{document.body.insertAdjacentHTML('afterbegin',`<a href="#/job/second"><span class="title-fixture">系统工程师</span><div class="info-fixture">上海市</div><div class="job-description-fixture">基础设施研发</div></a>`);document.querySelector('#moka-next').disabled=true},150)};</script>
+                <script>document.querySelector('#moka-next').onclick=()=>{document.querySelector('#moka-card').remove();setTimeout(()=>{document.querySelector('aside').insertAdjacentHTML('afterend',`<a href="#/job/second"><span class="title-fixture">系统工程师</span><div class="info-fixture">上海市</div><div class="job-description-fixture">基础设施研发</div></a>`);document.querySelector('#moka-next').disabled=true},150)};</script>
                 </body></html>'''
                 fixture_context.route('**/*',lambda route:route.fulfill(content_type='text/html; charset=utf-8',body=moka_fixture))
                 source={'id':'moonshot','adapter':'moka','company':'月之暗面','url':'https://fixture.test/moka','login':False}

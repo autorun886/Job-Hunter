@@ -4,7 +4,9 @@ from datetime import datetime, timezone
 
 from .base import AuthRequired, CollectionStopped, RateLimited, check_auth, navigate
 
-CARDS = 'a[href*="#/job/"]'
+# Latest-job widgets can precede the list and stay unchanged across pages.
+# Only the actual cards have the title element used by this adapter.
+CARDS = 'a[href*="#/job/"]:has([class*="title-"])'
 EXTRACT = '''els => els.map(a => ({url:a.href,
  title:a.querySelector('[class*="title-"]')?.innerText || '',
  metadata:a.querySelector('[class^="info-"]')?.innerText || '',
@@ -39,7 +41,8 @@ def collect(page, source, companies, check_enabled, keywords=(), progress=None, 
                 locations=list(dict.fromkeys(re.findall(r'北京(?:市)?|上海(?:市)?|深圳(?:市)?|杭州(?:市)?|广州(?:市)?|成都(?:市)?|武汉(?:市)?|南京(?:市)?|苏州(?:市)?|香港|新加坡|美国',row['metadata'])))
                 job={'external_id':identity,'company':source['company'],'title':row['title'],'location':' '.join(locations),
                      'department':' '.join(dict.fromkeys(row['metadata'].split())), 'description':row['description'],
-                     'description_kind':'listing','listing_description':row['description'],'url':row['url']}
+                     'description_kind':'listing','listing_description':row['description'],'url':row['url'],
+                     'recruitment_label':row['metadata']}
                 jobs.append(job);batch.append(job)
             publish(batch,'listing');report(f'已读取 Moka 第 {number+1} 页，共 {len(jobs)} 条；原站关键词范围：公开列表')
             next_button=page.locator('button[class*="Pagination-forward"]').first
@@ -48,7 +51,7 @@ def collect(page, source, companies, check_enabled, keywords=(), progress=None, 
             previous=rows[0]['url'] if rows else ''
             enabled();next_button.click(timeout=10000)
             try:
-                page.wait_for_function('''(previous)=>{ const a=document.querySelector('a[href*="#/job/"]'); return a?.href && a.href!==previous && a.querySelector('[class*="title-"]')?.innerText?.trim(); }''',arg=previous,timeout=15000)
+                page.wait_for_function('''([selector,previous])=>{ const a=document.querySelector(selector); return a?.href && a.href!==previous && a.querySelector('[class*="title-"]')?.innerText?.trim(); }''',arg=[CARDS,previous],timeout=15000)
             except Exception:
                 check_auth(page,source)
                 raise RuntimeError('Moka 翻页尚未确认，已保留部分结果') from None

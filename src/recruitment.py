@@ -29,7 +29,11 @@ def classify(job):
         for text,where in [(label,'field'),(title,'title')]:
             if re.search(r'秋招|秋季(?:(?:校园)?招聘|返场|补录)|autumn\s+recruit|fall\s+recruit',text,re.I):season='autumn';season_origin=where;break
             if re.search(r'春招|春季(?:(?:校园)?招聘|返场|补录)|spring\s+recruit',text,re.I):season='spring';season_origin=where;break
-    evidence=label or (title if origin=='title' or season_origin=='title' else source.get('name','') if origin=='source' else '官网招聘类型字段：'+TYPES[kind] if origin=='field' else '')
+    evidence_parts=[]
+    if origin=='title' or season_origin=='title':evidence_parts.append(title)
+    if origin=='field' or season_origin=='field':evidence_parts.append(label or '官网招聘类型字段：'+TYPES[kind])
+    if origin=='source':evidence_parts.append(source.get('name',''))
+    evidence='；'.join(dict.fromkeys(part for part in evidence_parts if part))
     return {'type':kind,'type_label':TYPES[kind],'type_origin':origin,'season':season,'season_label':SEASONS[season],'season_origin':season_origin,'evidence':evidence}
 
 

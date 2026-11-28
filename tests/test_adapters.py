@@ -13,6 +13,13 @@ class AdapterTests(unittest.TestCase):
         self.assertEqual(set(automatic_sources(['Momenta'],disabled=['momenta-campus'])),{'momenta'})
         self.assertEqual(COMPANY_ALIASES['papergames'],'叠纸游戏')
 
+    def test_sunborn_shiyue_mobvoi_sources_keep_separate_portals(self):
+        from src.domain import automatic_sources, COMPANY_ALIASES
+        self.assertEqual(set(automatic_sources(['散爆网络','诗悦网络','出门问问'])),
+                         {'sunborn','sunborn-campus','shiyue','shiyue-campus','mobvoi'})
+        self.assertEqual(automatic_sources(['散爆网络'],disabled=['sunborn']),['sunborn-campus'])
+        self.assertEqual([COMPANY_ALIASES[n] for n in ['sunborn','shiyue','mobvoi']],['散爆网络','诗悦网络','出门问问'])
+
     def test_xiaomi_type_paging_and_full_job_links(self):
         page=MagicMock();requests=[]
         def get(url,params,timeout):
