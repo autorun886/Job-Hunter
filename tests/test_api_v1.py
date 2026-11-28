@@ -19,6 +19,20 @@ from src.tasks import Tasks
 
 
 class ExternalAPITests(unittest.TestCase):
+    def test_similar_jobs_endpoint_and_not_found(self):
+        self.store.ingest('deepseek',[
+            {'external_id':'one','company':'DeepSeek','title':'Python 大模型算法工程师','description':'Python 大模型训练与算法优化','url':'https://example.test/1'},
+            {'external_id':'two','company':'DeepSeek','title':'Python 大模型研究员','description':'Python 算法 大模型 训练','url':'https://example.test/2'},
+        ])
+        job=self.client.search(companies=['DeepSeek'],sources=['deepseek'],query='工程师')['jobs'][0]
+        response=self.client.request('/jobs/'+job['id']+'/similar')
+        self.assertEqual(len(response['jobs']),1)
+        self.assertIn('python',response['jobs'][0]['shared_keywords'])
+        self.client.job_state(job['id'],seen=False)
+        with self.assertRaises(JobHunterError) as error:
+            self.client.request('/jobs/'+'0'*24+'/similar')
+        self.assertEqual(error.exception.status,404)
+
     def test_requirements_shared_by_api_plans_and_subscriptions(self):
         self.store.ingest('deepseek',[
             {'external_id':'qualified','company':'DeepSeek','title':'工程师','location':'北京','education':'本科','experience':'3-5年','url':'https://example.test/a'},

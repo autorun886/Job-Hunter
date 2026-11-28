@@ -8,6 +8,7 @@ let polling = false, lastSourceStamp = '', loadedSources = false, settingsRevisi
 let lastSavedSettings = '', searchController, visibleLimit = 50, pollTimer;
 const getCache = new Map(), pendingGets = new Map();
 let activePreset='', selectedPlanId=0, detailJob=null, lastAppliedFilters=null, discoveryApplied=null;
+let detailSequence=0, detailHistory=[];
 const noteDrafts=new Map();
 const workflowLabels={new:'未处理',researching:'待研究',applied:'已投递',interviewing:'面试中',closed:'已结束'};
 
@@ -267,21 +268,37 @@ async function changeView(next) {
   if(view==='favorites')await search({save:false});
   else if(view==='search')await search({save:false,filtersOverride:discoveryApplied||currentFilters()});
 }
-async function openDetail(id) {
+async function openDetail(id,{recommended=false}={}) {
+  const sequence=++detailSequence;
+  if($('job-dialog').open){cacheNoteDraft();if(recommended&&detailJob)detailHistory.push(detailJob.id);}
+  else detailHistory=[];
   const previous=[...result.jobs,...result.rejected,...(result.category_excluded||[])].find(j=>j.id===id);
   const full=(await api('jobs/'+id)).job;
+  if(sequence!==detailSequence)return;
   const job=detailJob={...previous,...full,evidence:previous?.evidence||[]};
   $('detail-source').textContent=sourceName(job.source);$('detail-title').textContent=job.title;
   $('detail-meta').textContent=[job.company,job.location,job.salary,job.education_requirement?.label,job.experience_requirement?.label,job.department].filter(Boolean).join(' · ');
   $('detail-description').textContent=job.description||'此来源尚未采集到完整职位描述。描述字段的包含规则会将此职位排除；请前往原站查看完整要求。';
-  $('detail-evidence').innerHTML=job.evidence.length?job.evidence.map(e=>`<div class="evidence"><strong>${e.kind==='exclude'?'排除':'包含'} · ${escapeHTML(labels[e.field])} · ${e.matched?'已命中':'未命中'}</strong>${e.snippet?`<p>${escapeHTML(e.snippet)}</p>`:''}</div>`).join(''):'<p class="muted">当前显示全部符合条件的职位。</p>';
-  $('detail-time').textContent=`首次发现 ${date(job.first_seen)} · 最近采集 ${date(job.last_seen)} · 状态以原站为准`;
-  $('detail-link').href=safeLink(job.url);$('job-dialog').showModal();
+  $('detail-evidence').innerHTML=job.evidence.length?job.evidence.map(e=>`<div class="evidence"><strong>${e.kind==='exclude'?'排除':'包含'} · ${escapeHTML(labels[e.field])} · ${e.matched?'已命中':'未命中'}</strong>${e.snippet?`<p>${escapeHTML(e.snippet)}</p>`:''}</div>`).join(''):`<p class="muted">${previous?'当前条件未使用关键词规则。':'此岗位未应用发现页筛选条件。'}</p>`;
+  $('detail-time').textContent=`首次发现 ${date(job.first_seen)} · 最近采集 ${date(job.last_seen)}`;
+  $('detail-link').href=safeLink(job.url);if(!$('job-dialog').open)$('job-dialog').showModal();
+  $('detail-back').hidden=!detailHistory.length;
+  document.querySelector('.detail-layout').scrollTop=0;
+  $('similar-count').textContent='';$('similar-jobs').innerHTML='<div class="similar-loading" aria-busy="true">正在寻找相似岗位…</div>';
+  renderSimilar(id,sequence);
   const draft=noteDrafts.get(String(id));
   $('detail-workflow').value=draft?.workflow_status||job.workflow_status||'new';$('detail-note').value=draft?.note??job.note??'';
   $('note-draft-status').hidden=!draft;$('note-draft-status').textContent=draft?'已恢复本次会话中未保存的草稿':'';
   $('toggle-ignore').textContent=job.ignored?'恢复显示':'不感兴趣';
   if(!job.seen_at){await api('jobs/'+id+'/state',{seen:true});if(lastAppliedFilters)await search({save:false,filtersOverride:lastAppliedFilters});}
+}
+async function renderSimilar(id,sequence){
+  try{
+    const response=await api('jobs/'+id+'/similar');
+    if(sequence!==detailSequence||!$('job-dialog').open)return;
+    $('similar-count').textContent=response.jobs.length?`${response.jobs.length} 个`:'';
+    $('similar-jobs').innerHTML=response.jobs.length?response.jobs.map(j=>`<article class="similar-job"><p class="similar-company">${escapeHTML(j.company)}<span>${escapeHTML(j.location||'地点未注明')}</span></p><button class="similar-job-title" data-similar-job="${j.id}">${escapeHTML(j.title)} <span aria-hidden="true">↗</span></button><p class="similar-requirements">${escapeHTML([j.salary,j.education_requirement?.label,j.experience_requirement?.label].filter(Boolean).join(' · '))}</p><div class="shared-keywords"><span>共同关键词</span>${j.shared_keywords.map(word=>`<b>${escapeHTML(word)}</b>`).join('')}</div></article>`).join(''):'<div class="similar-empty"><strong>暂时没有足够相近的岗位</strong><p>更新更多公司的职位后，这里会出现有共同关键词的机会。</p></div>';
+  }catch(error){if(sequence!==detailSequence)return;$('similar-jobs').innerHTML='<div class="similar-empty"><strong>相似岗位加载失败</strong><p>职位正文仍可查看。</p><button id="retry-similar" class="outline">重试</button></div>';}
 }
 async function toggleSource(id) {
   settings.source_mode='auto';
@@ -298,6 +315,8 @@ document.addEventListener('click',async event=>{
   const button=event.target.closest('button');if(!button||!state)return;
   try {
     if(button.dataset.view)return await changeView(button.dataset.view);
+    if(button.dataset.similarJob)return await openDetail(button.dataset.similarJob,{recommended:true});
+    if(button.id==='retry-similar')return await renderSimilar(detailJob.id,detailSequence);
     if(button.id==='choose-companies'){setScopeCollapsed(false);$('company-search').focus();return;}
     if(button.id==='load-more'){visibleLimit+=50;renderResults();return;}
     if(button.id==='clear-query'){$('query').value='';return await search();}
@@ -339,6 +358,9 @@ $('preset-all').onclick=()=>{$('rules').replaceChildren();useCustomRules();$('qu
 $('show-rejected').onclick=()=>{rejected=!rejected;$('show-rejected').setAttribute('aria-pressed',rejected);$('show-rejected').textContent=rejected?'返回命中职位':'查看被排除职位';renderResults();};
 $('sort').onchange=()=>applyImmediate(['sort']);
 $('close-detail').onclick=()=>{cacheNoteDraft();$('job-dialog').close();};
+$('detail-back').onclick=()=>{const id=detailHistory.pop();if(id)openDetail(id).catch(error=>showError(error.message));};
+$('job-dialog').addEventListener('close',()=>{detailSequence++;});
+$('jump-similar').onclick=()=>document.querySelector('.similar-panel').scrollIntoView({block:'start'});
 let collectionSubmitting=false;
 function setCollectionSubmitting(busy) {
   collectionSubmitting=busy;

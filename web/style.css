@@ -392,3 +392,56 @@ h3, .subscribe-block h3 { font-size: 16px; }
   .job-filters>label:first-child,.job-filters>.unspecified-option { grid-column:1/-1; }
   .rules-panel>.subscribe-block { margin-top:16px; }
 }
+
+/* A reading workspace with contextual recommendations. */
+#job-dialog { width:min(1280px,calc(100vw - 64px)); height:min(920px,calc(100dvh - 64px)); max-height:none; max-width:none; padding:0; overflow:hidden; background:var(--bg); }
+#job-dialog[open] { display:flex; flex-direction:column; }
+body:has(#job-dialog[open]) { overflow:hidden; }
+#job-dialog .dialog-top { flex-shrink:0; margin:0; padding:16px 28px; border-bottom:1px solid var(--line); background:var(--surface); }
+.detail-navigation { display:flex; align-items:center; flex-wrap:wrap; gap:16px; }
+.detail-layout { display:grid; grid-template-columns:minmax(0,1fr) 340px; overflow:auto; flex:1; align-items:start; overscroll-behavior:contain; }
+.detail-main { min-width:0; padding:30px 36px; }
+#detail-title { font-size:26px; line-height:1.45; margin:0 0 14px; overflow-wrap:anywhere; }
+#detail-meta { font-size:14px; line-height:1.8; margin:0; }
+.detail-heading { padding-bottom:24px; border-bottom:1px solid var(--line); }
+#job-dialog .detail-apply { margin:22px 0 0; display:flex; flex-wrap:wrap; gap:12px 16px; align-items:center; }
+#job-dialog .detail-apply .primary { margin:0; text-decoration:none; }
+.detail-apply>span { font-size:12px; color:var(--muted); }
+#jump-similar { display:none; }
+#job-dialog h3 { font-size:16px; margin:26px 0 14px; }
+#job-dialog .job-description { font-size:15px; line-height:1.95; max-width:72ch; margin:0; }
+.detail-matching { margin-top:24px; border-top:1px solid var(--line); padding-top:20px; font-size:13px; }
+.detail-matching summary { cursor:pointer; }
+#detail-time { font-size:12px; line-height:1.8; }
+.similar-panel { position:sticky; top:0; min-width:0; padding:26px 24px; background:var(--surface); border-left:1px solid var(--line); max-height:100%; overflow:auto; }
+.similar-heading { display:flex; align-items:center; justify-content:space-between; }
+#job-dialog .similar-heading h3 { margin:0; font-size:18px; }
+#similar-count { font-size:12px; color:var(--muted); }
+.similar-intro,.similar-footnote { font-size:12px; color:var(--muted); line-height:1.8; margin:10px 0 18px; }
+.similar-footnote { margin:20px 0 0; }
+.similar-job { border-top:1px solid var(--line); padding:20px 0; }
+.similar-company { display:flex; flex-wrap:wrap; justify-content:space-between; gap:5px 12px; font-size:12px; margin:0 0 8px; color:var(--muted); }
+.similar-job-title { display:block; text-align:left; padding:0; border:0; background:none; font:inherit; font-size:15px; font-weight:650; line-height:1.6; color:var(--ink); overflow-wrap:anywhere; cursor:pointer; }
+.similar-job-title:hover { text-decoration:underline; text-underline-offset:4px; }
+.similar-job-title>span { color:var(--muted); font-weight:400; }
+.similar-requirements { font-size:12px; line-height:1.7; color:var(--muted); margin:8px 0 12px; }
+.shared-keywords { display:flex; flex-wrap:wrap; align-items:center; gap:6px; font-size:11px; }
+.shared-keywords>span { color:var(--muted); }
+.shared-keywords b { font-weight:500; padding:3px 6px; background:var(--selected); border-radius:3px; overflow-wrap:anywhere; }
+.similar-empty,.similar-loading { font-size:13px; line-height:1.8; padding:22px 0; border-top:1px solid var(--line); }
+.similar-empty p { color:var(--muted); }
+.similar-loading { min-height:130px; color:var(--muted); }
+@media(max-width:900px) {
+  #jump-similar { display:inline-block; margin-top:16px; }
+  #job-dialog { width:calc(100vw - 24px); height:calc(100dvh - 24px); }
+  .detail-layout { grid-template-columns:minmax(0,1fr); }
+  .detail-main { padding:24px; }
+  .similar-panel { position:static; max-height:none; overflow:visible; border-left:0; border-top:1px solid var(--line); }
+  #detail-title { font-size:23px; }
+}
+@media(max-width:500px) {
+  #job-dialog .dialog-top { padding:12px 16px; }
+  .detail-main,.similar-panel { padding:22px 18px; }
+  #job-dialog .job-description { font-size:14px; }
+  .detail-navigation { gap:8px; }
+}

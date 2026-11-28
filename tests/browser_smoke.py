@@ -26,6 +26,7 @@ def main():
             {"external_id": "fixture-1", "company": "DeepSeek", "title": "测试数据 · Python 大模型工程师", "location": "杭州", "education":"本科", "experience":"3-5年", "department": "研究平台", "description": "测试数据，不是真实招聘。Python\n大模型训练与平台研发", "url": "https://example.test/job/1"},
             {"external_id": "fixture-2", "company": "DeepSeek", "title": "测试数据 · 产品经理", "location": "北京", "description": "测试数据，不是真实招聘。产品规划", "url": "https://example.test/job/2"},
         ])
+        store.ingest('tencent',[{'external_id':'similar-fixture','company':'腾讯','title':'测试数据 · Python 大模型研究员','location':'深圳','education':'本科','description':'测试数据，不是真实招聘。Python 大模型训练与平台研发。任职要求：Python、大模型、算法研究。','url':'https://example.test/similar'}])
         tasks = Tasks(store)
         server = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(store, tasks, "test", 0))
         port = server.server_address[1]
@@ -118,7 +119,26 @@ def main():
                 page.wait_for_function("() => document.querySelectorAll('.job-row').length===1")
                 page.get_by_role("button", name="测试数据 · Python 大模型工程师", exact=True).click()
                 page.locator("#job-dialog").wait_for(state='visible')
+                page.locator('.detail-matching').evaluate('(el)=>el.open=true')
                 assert "Python" in page.locator("#detail-evidence").inner_text()
+                page.locator('.similar-job-title').first.wait_for()
+                assert 'python' in page.locator('#similar-jobs').inner_text()
+                assert page.locator('#job-dialog').bounding_box()['width']>1100
+                page.screenshot(path=str(artifacts/'detail-desktop.png'))
+                page.locator('#detail-note').fill('推荐切换草稿')
+                page.locator('.similar-job-title').first.click()
+                page.wait_for_function("() => document.querySelector('#detail-title').textContent.includes('研究员')")
+                assert page.locator('#detail-back').is_visible()
+                page.locator('#detail-back').click()
+                page.wait_for_function("() => document.querySelector('#detail-title').textContent.includes('工程师')")
+                assert page.locator('#detail-note').input_value()=='推荐切换草稿'
+                page.locator('#detail-note').fill('')
+                for width in [768,390]:
+                    page.set_viewport_size({'width':width,'height':900})
+                    assert page.locator('#job-dialog').evaluate('(el)=>el.scrollWidth<=el.clientWidth')
+                    assert page.locator('.detail-layout').evaluate('(el)=>el.scrollWidth<=el.clientWidth')
+                    page.screenshot(path=str(artifacts/f'detail-{width}.png'))
+                page.set_viewport_size({'width':1440,'height':1080})
                 page.get_by_role("button", name="关闭职位详情", exact=True).click()
                 page.get_by_role("button", name="收藏测试数据 · Python 大模型工程师", exact=True).click()
                 page.get_by_role("button", name="取消收藏测试数据 · Python 大模型工程师", exact=True).wait_for()

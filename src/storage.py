@@ -68,6 +68,13 @@ class Store:
                 db.execute("ALTER TABLE runs ADD COLUMN request TEXT NOT NULL DEFAULT '{}'")
             db.execute("INSERT OR IGNORE INTO settings VALUES (1,?)", (json.dumps(DEFAULTS),))
             db.executemany("INSERT OR IGNORE INTO sources(id) VALUES (?)", [(s["id"],) for s in SOURCES])
+            # Reading, notes and favorites do not change keyword recommendations.
+            db.executescript('''
+                INSERT OR IGNORE INTO revisions VALUES (2,0);
+                CREATE TRIGGER IF NOT EXISTS similar_insert_revision AFTER INSERT ON jobs BEGIN UPDATE revisions SET value=value+1 WHERE id=2; END;
+                CREATE TRIGGER IF NOT EXISTS similar_delete_revision AFTER DELETE ON jobs BEGIN UPDATE revisions SET value=value+1 WHERE id=2; END;
+                CREATE TRIGGER IF NOT EXISTS similar_update_revision AFTER UPDATE OF title,description,company,source,location,salary,education,experience,url,ignored ON jobs BEGIN UPDATE revisions SET value=value+1 WHERE id=2; END;
+            ''')
             db.execute("UPDATE sources SET status='idle', message='上次任务已中断，可重新刷新' WHERE status IN ('running','waiting_login')")
             db.execute("UPDATE runs SET status='interrupted', ended=? WHERE ended IS NULL", (now(),))
 
@@ -87,6 +94,10 @@ class Store:
     def settings(self):
         with self.connect() as db:
             return {**DEFAULTS, **json.loads(db.execute("SELECT value FROM settings WHERE id=1").fetchone()[0])}
+
+    def recommendation_revision(self):
+        with self.connect() as db:
+            return db.execute('SELECT value FROM revisions WHERE id=2').fetchone()[0]
 
     def job_revision(self):
         with self.connect() as db:

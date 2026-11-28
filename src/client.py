@@ -50,7 +50,7 @@ class JobHunterClient:
         return self.request('/search-plans', {'name':name, 'filters':filters})
 
     def job_state(self, job_id, **changes):
-        return self.request(f'/jobs/{int(job_id)}/state', changes)
+        return self.request(f'/jobs/{job_id}/state', changes)
 
     def subscribe(self, name, plan_id=None, **filters):
         return self.request('/subscriptions', {'name':name, **({'plan_id':plan_id} if plan_id is not None else {'filters':filters})})
