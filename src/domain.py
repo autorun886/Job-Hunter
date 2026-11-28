@@ -6,6 +6,7 @@ from .catalog import COMPANIES, SOURCES
 COMPANY_ALIASES = {'bytedance':'字节跳动','深度求索':'DeepSeek','moonshot ai':'月之暗面','moonshot':'月之暗面','zhipu ai':'智谱AI'}
 COMPANY_ALIASES.update({name.casefold():name for name in COMPANIES})
 COMPANY_ALIASES.update({'tencent':'腾讯','stepfun':'阶跃星辰','modelbest':'面壁智能','baichuan':'百川智能','kimi':'月之暗面','01ai':'零一万物'})
+COMPANY_ALIASES.update({'alibaba':'阿里巴巴','aliyun':'阿里云','taotian':'淘天集团','qwen':'阿里通义实验室','meituan':'美团','jd':'京东','netease':'网易','kuaishou':'快手','baidu':'百度'})
 SOURCE_ALIASES = {name.casefold():s['id'] for s in SOURCES for name in [s['id'],s['name'],s['name'].replace(' ','')]}
 SOURCE_ALIASES['字节官网']='bytedance'
 BUSINESS_UNITS = {
@@ -17,6 +18,15 @@ BUSINESS_UNITS = {
     '腾讯游戏':('腾讯',r'\bIEG\b|腾讯游戏|游戏研发|游戏运营'),
     '腾讯金融科技':('腾讯',r'微信支付|理财通|腾讯金融科技|金融科技'),
     '微博':('新浪',r'微博|Weibo'),
+    '网易游戏':('网易',r'网易游戏|雷火|互娱|游戏研发|游戏运营|游戏测试'),
+    '网易有道':('网易',r'有道|Youdao'),
+    '可灵AI':('快手',r'可灵|\bKling\b'),
+    '快手电商':('快手',r'快手电商|电商业务|电商平台'),
+    '京东科技':('京东',r'京东科技|京东云'),
+    '阿里云':('阿里巴巴',r'阿里云|Aliyun'),
+    '淘天集团':('阿里巴巴',r'淘天|淘宝|天猫'),
+    '阿里国际数字商业':('阿里巴巴',r'阿里国际|速卖通|Lazada|AliExpress|\bAIDC\b'),
+    '阿里通义实验室':('阿里巴巴',r'通义|\bQwen\b'),
 }
 
 
@@ -39,7 +49,9 @@ def company_matches(job, selected):
 def source_company_scope(source, selected):
     """Source indexing uses parent companies; business filters need textual evidence."""
     names=set(selected)
-    names.update(BUSINESS_UNITS[n][0] for n in selected if n in BUSINESS_UNITS)
+    if source.get('company') not in BUSINESS_UNITS:
+        names.update(BUSINESS_UNITS[n][0] for n in selected if n in BUSINESS_UNITS)
+    names.update(unit for unit,(parent,_) in BUSINESS_UNITS.items() if parent in selected)
     return sorted(names & set(source['companies'])) if source['companies'] else sorted(names)
 
 

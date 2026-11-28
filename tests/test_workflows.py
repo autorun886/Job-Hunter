@@ -53,6 +53,17 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(seed['total'],1)
         self.assertIn('字节Seed',seed['jobs'][0]['company_memberships'])
 
+    def test_parent_company_includes_separate_portals_without_collecting_siblings(self):
+        self.store.ingest('aliyun',[job(company='阿里云')])
+        self.store.ingest('taotian',[job(company='淘天集团')])
+        scope={'sources':['aliyun','taotian']}
+        self.assertEqual(self.client.search(companies=['Alibaba'],**scope)['total'],2)
+        self.assertEqual(self.client.search(companies=['Aliyun'],**scope)['total'],1)
+        from src.catalog import SOURCES
+        child={'companies':['阿里云'],'sources':['aliyun','taotian']}
+        self.assertTrue(self.tasks.enabled(next(s for s in SOURCES if s['id']=='aliyun'),child))
+        self.assertFalse(self.tasks.enabled(next(s for s in SOURCES if s['id']=='taotian'),child))
+
     def test_web_api_plan_and_subscription_share_categories(self):
         filters={'companies':['字节跳动'],'sources':['bytedance'],'city':'北京市','preset':'reverse','match_categories':['direct_title','technical_description']}
         plan=self.client.request('/search-plans',{'name':'北京逆向岗','filters':filters})['plan']

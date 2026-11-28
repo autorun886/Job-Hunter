@@ -6,6 +6,8 @@ from .paged import collect as collect_paged
 from .moka import collect as collect_moka
 from .tencent import collect as collect_tencent
 from .didi import collect as collect_didi
+from .enterprise import collect as collect_enterprise
+from .kuaishou import collect as collect_kuaishou
 
 REGISTRY = {
     'deepseek': collect_deepseek,
@@ -15,6 +17,11 @@ REGISTRY = {
     'moka': collect_moka,
     'tencent': collect_tencent,
     'didi': collect_didi,
+    'alibaba': collect_enterprise,
+    'meituan': collect_enterprise,
+    'netease': collect_enterprise,
+    'kuaishou': collect_kuaishou,
+    'jd': collect_enterprise,
 }
 
 

@@ -153,6 +153,7 @@ class Store:
         clauses, values = [], []
         indexed=set(companies)
         indexed.update(BUSINESS_UNITS[n][0] for n in companies if n in BUSINESS_UNITS)
+        indexed.update(unit for unit,(parent,_) in BUSINESS_UNITS.items() if parent in companies)
         for field, selected in [("company", sorted(indexed)), ("source", sources)]:
             clauses.append(f"{field} IN ({','.join('?' for _ in selected)})")
             values.extend(selected)

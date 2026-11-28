@@ -5,6 +5,7 @@ import tempfile
 import threading
 from http.server import ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from src.adapters import AuthRequired, RateLimited, browser_context_options, browser_launch, check_auth, collect, is_authenticated, navigate
@@ -270,6 +271,23 @@ def main():
                 assert parsed[0]['company']=='月之暗面' and parsed[0]['location']=='北京市'
                 assert batches==['listing','listing','listing_complete']
                 assert collect(fixture_page,source,['月之暗面'],lambda:True,resume={'listing_complete':True,'jobs':parsed})==parsed
+                fixture_context.unroute('**/*')
+                kwai_fixture='''<html><meta charset="utf-8"><body><input placeholder="搜索职位"><button class="ant-pagination-next" aria-disabled="false">下一页</button>
+                <script>let current=1,term='';async function load(n){const q=new URLSearchParams({pageNum:n,pageSize:1,workLocationCode:'domestic',name:term});await fetch('/recruit/e/api/v1/open/positions/simple?'+q).then(r=>r.json());current=n;document.querySelector('button').setAttribute('aria-disabled',n>=2?'true':'false')}
+                document.querySelector('input').onkeydown=e=>{if(e.key==='Enter'){term=e.target.value;load(1)}};document.querySelector('button').onclick=()=>load(current+1);load(1);</script></body></html>'''
+                observed_requests=[]
+                def kwai_route(route):
+                    if '/open/positions/simple' in route.request.url:
+                        query=parse_qs(urlsplit(route.request.url).query);number=int(query['pageNum'][0]);observed_requests.append(query)
+                        payload={'code':0,'result':{'total':2,'pageNum':number,'pageSize':1,'list':[{'id':number,'name':'逆向工程师','workLocationsCode':['Beijing'],'description':'客户端分析','positionDemand':'熟悉 Frida'}]}}
+                        route.fulfill(content_type='application/json',body=json.dumps(payload))
+                    else:route.fulfill(content_type='text/html; charset=utf-8',body=kwai_fixture)
+                fixture_context.route('**/*',kwai_route)
+                source={'id':'kuaishou','adapter':'kuaishou','company':'快手','url':'https://zhaopin.kuaishou.cn/recruit/e/#/official/social/?workLocationCode=domestic','login':False}
+                parsed=collect(fixture_page,source,['快手'],lambda:True,keywords=['逆向'])
+                assert [j['external_id'] for j in parsed]==['1','2']
+                assert all(j['location']=='北京' and j['description_kind']=='full' for j in parsed)
+                assert observed_requests[-1]['name']==['逆向'] and observed_requests[-1]['pageNum']==['2']
                 fixture_page.set_content('<div>请登录</div>')
                 assert not is_authenticated(fixture_page, {'id':'boss'})
                 fixture_page.set_content('<div class="nav-figure"><img src="data:," alt="用户头像"></div>')
