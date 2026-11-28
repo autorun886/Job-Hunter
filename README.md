@@ -1,204 +1,201 @@
 # Job Hunter
 
-本机运行的个人职位聚合工作台。公司与数据渠道分别选择，按来源保存职位，使用正则规则统一搜索、收藏和订阅。
+**把分散的招聘信息，变成每天值得看的几条机会。**
 
-## 启动
+Job Hunter 是一个在自己电脑上运行的职位聚合工具：从已接入的公司官网和招聘平台收集职位，在一个网页里统一搜索、筛选、收藏和跟进。你决定关注哪些公司、哪些渠道，以及什么样的岗位值得留下。
 
-需要 Python 3.11+。网页与数据库仅依赖 Python 标准库；采集和登录使用 Playwright。
+比如，你想找“北京的逆向工程岗位”：选好公司和来源，使用“逆向岗位”方案，再限定城市。工具会结合职位标题和描述筛选，展示命中依据，帮助你区分真正的技术要求、仅列为加分项，以及“逆向物流”这样的同名干扰。保存方案后，下次打开即可继续查看，后续发现的新机会也能在网页内提醒。
 
-```powershell
-python -m pip install -r requirements.txt
-python -m playwright install chromium
-python server.py
-```
+[快速安装](#快速安装) · [第一次怎么用](#第一次怎么用) · [目前支持哪些来源](#目前支持哪些来源) · [API 与自动化](#api-与自动化)
 
-打开 http://127.0.0.1:8765 。程序优先使用本机 Edge，其次 Chrome，最后 Playwright Chromium。仅绑定本机回环地址，退出终端后定时采集停止。
+## 为什么用它
 
-如果切换了 Windows 账户或执行安全上下文，旧 DPAPI 凭证可能解密失败。可显式运行 `python server.py --reset-api-token`，先备份旧加密凭证再生成当前账户的新API令牌；职位数据库和筛选配置不受影响。原令牌会失效，外部调用方需更新凭证。浏览器登录会话也绑定其创建账户，必要时由账号持有人重新登录。
-
-可指定端口和独立数据目录：
-
-```powershell
-python server.py --port 8766 --data data-personal
-```
-
-## 使用
-
-1. 在“发现职位”选择公司和数据渠道。十个分类均可展开；同名公司跨分组同步选中状态。
-2. 公开官网可直接刷新；BOSS 在“数据来源”点击“连接账号”，在独立浏览器中正常登录，回到页面点击“完成登录”。程序检测账号标识后保存会话。
-3. 添加包含或排除正则，选择标题、描述、公司、部门、地点或全部文本。包含规则可选 AND/OR，任一排除规则命中即排除。
-4. 点击“应用并预览”保存有效规则，查看命中与被排除职位。详情显示匹配片段。规则语法是 Python `re`，最大20条、每条500字符，整轮执行最多3秒。
-5. 保存为订阅后，后续采集首次发现的匹配职位会生成网页内提醒。历史职位不会在订阅创建时补发。
-6. “数据来源”可设置更新间隔（默认6小时），支持定时、搜索过期刷新及手动刷新。来源任务互斥，不会并发使用同一会话。
-
-取消来源或公司会停止相关后续采集；历史记录保留。重新选中后可继续查询。收藏同样遵循当前选择与规则。
-
-## 当前接入范围
-
-| 来源 | 实现范围 |
+| 你遇到的问题 | Job Hunter 的做法 |
 | --- | --- |
-| DeepSeek 官网 | 提取官方公开职位列表、投递链接；逐条尝试补充职位描述 |
-| 字节跳动官网 | 提取公开列表、标题、地点、类别和列表中职位描述；每轮最多10页 |
-| BOSS直聘 | 人工登录、会话核验与复用、按所选公司关键词查询可见列表，每家公司最多10页；公司名称需与目录精确匹配 |
-| 猎聘 | 可选目录入口，适配器待接入，不启动采集 |
-| 其余公司官网 | 公司目录已收录，需逐个增加来源适配器 |
+| 多个招聘页面来回切换，重复输入条件 | 将已接入来源的职位保存到本地，统一搜索；公司和渠道都可以自由勾选 |
+| 搜索词太宽，混着大量无关岗位 | 预设方案快速入门，关键词与正则进一步包含、排除，支持多个条件组合 |
+| 提到了某个技能，却看不出是否重要 | 展示匹配片段；逆向方案区分标题命中、技术要求、加分项等相关程度 |
+| 每天重新筛选，又看了一遍昨天的职位 | 保存搜索方案，查看未读职位，订阅后续首次发现的匹配机会 |
+| 收藏后忘了研究、投递或面试到哪一步 | 用收藏、忽略、备注和投递状态记录处理进度 |
+| 想让脚本或 AI 工具帮忙整理岗位 | 通过本机 API 搜索、采集、读取详情和更新状态 |
 
-公开页面结构可能变化。BOSS 的实际扫码与会话复用需要账号持有人完成端到端验证；账号标识选择器集中在 `adapters.py`。部分来源仅有列表字段，描述缺失会明确显示，描述包含规则对此不会命中。
+尤其适合**有明确目标公司、技术方向或筛选习惯的个人求职者**。先用现成方案与普通关键词开始，需要更精细时通过 API 使用正则。
 
-曾出现由受限执行器启动的产品采集服务返回 `ERR_NETWORK_ACCESS_DENIED`。这不代表整台电脑没有网络：独立诊断进程的 HTTPS、Edge 和 Chrome 访问都成功，旧产品服务仍失败。2026-11-28 切换到允许外网的执行上下文、重建当前账户可解密的API凭证并重启后，服务限制SID数量为0，DeepSeek官网已通过产品API成功采集32条真实职位。BOSS 登录仍由账号持有人完成。
+## 几个值得关注的特点
 
-排查此错误时使用已认证的 `GET /api/v1/runtime`，检查**产品服务进程**的 PID 和 `restricted_sid_count`，不要只测试另一个终端进程。故障对比中，旧产品服务进程有5个限制SID，而独立诊断进程为0；同一台电脑上的独立 Edge、Chrome 和 HTTPS 请求均能访问两个官网，旧产品任务仍在建立连接时失败。判断指向服务的启动安全上下文，而非网站拒绝或解析器错误。环境中的 `CODEX_SANDBOX_NETWORK_DISABLED` 只作为诊断提示，单独清除该变量不会更改 Windows 进程令牌。应在正常用户终端关闭旧实例、重新启动服务，再调用原采集API验证。
+- **筛选由你掌握。** 针对标题、描述、公司、部门和地点设置条件，组合“全部满足”“满足任一”与排除规则，还能查看被排除的职位。
+- **一套方案，多处使用。** 网页、API 和订阅共用筛选逻辑；关联方案的订阅会随方案更新。
+- **先看结果，后台再补充。** 采集逐批保存，已有数据可立即搜索；完整详情按更新间隔复用，减少重复加载。
+- **中途停下也能接着做。** 支持取消和断点续跑，保留已到达的数据与登录会话。
+- **在本机管理求职信息。** 职位、备注和配置保存在本地 SQLite；登录会话与 API 凭证使用 Windows DPAPI 加密。
+- **部署轻。** Python + SQLite + 原生网页，无需单独部署数据库或安装前端构建工具。
 
-目前采集是有限页面观察，不保证全量覆盖；一次缺失或采集异常不会标记职位下架。跨来源记录分别展示，自动相似分组、完整下架确认、薪资结构化与更多官网适配器属于后续扩展。
+## 目前支持哪些来源
 
-## 数据与会话
+**当前适合从字节跳动和 DeepSeek 官网开始体验。** 公司目录覆盖 10 个行业分类，目录按钮代表可关注的公司；实际采集能力以接入表为准。
 
-- `data/jobs.sqlite3`：职位、选择配置、收藏、订阅、通知、任务记录。
-- `data/snapshots/<source>/`：本轮解析得到的来源职位快照（并非原始完整网页）。
-- `data/sessions/<source>.bin`：Windows DPAPI 加密的 Playwright storage state，包含 Cookie、localStorage、IndexedDB；仅同一 Windows 账号可解密。
-- 会话不包含 sessionStorage；如具体网站依赖它，需要单独扩展适配器。
-- 点击断开连接会停止任务并删除该来源会话。退出程序时浏览器进程随任务终止。
-- 本地数据目录已加入 `.gitignore`；原始页面、认证 Cookie 和凭证不写入运行日志。
-
-本地写入接口需要每次启动生成的令牌，并校验 Host 和 Origin；网页从 `/api/state` 获得令牌。工具不提供远程访问与多人账户。
-
-## 加载与缓存策略
-
-- 静态文件使用内容 ETag 和条件请求，文件变化后重新下载；较大 JSON 与静态资源使用 gzip 压缩。
-- 工作区状态只在页面内存中缓存 ETag 和响应；未变化时返回304，避免重复传输与重绘。带令牌的响应仍设置 `no-store`，不持久化到浏览器缓存或 localStorage。
-- 搜索结果使用进程内 LRU 缓存：最多32组、序列化预算32MB、有效期5分钟；同一查询的并发请求共享一次计算，失败不缓存。每次启动清空缓存。
-- 缓存键包括公司、来源、关键词、城市、正则、组合方式、收藏过滤和数据库职位版本。职位新增、更新、删除或收藏变化，通过数据库触发器递增版本，后续查询立即使用新版本。
-- 正则校验缓存最多128组，有效期10分钟；未启用规则时直接返回结果，省去子进程启动。
-- 闲置页面每30秒检查状态，有采集或登录任务时每2秒检查；切到后台暂停轮询，恢复前台立即核验。无变化时保留原 DOM；后台职位更新也不会自动应用尚未提交的规则草稿。
-- 重复配置不再提交保存；新搜索取消旧的前端请求，保留上一批结果直到新结果返回。列表首批渲染50条，再按需加载，每次增加50条。目前搜索响应仍包含完整结果，分批的是页面渲染。
-- 采集新鲜度同时考虑来源和公司范围。新增选中公司后，即使来源刚更新也会重新检查；采集失败保留历史数据，并按更新周期退避，避免连续搜索反复请求异常来源。手动刷新可立即重试。
-
-可重复运行合成数据基准：`python tests/benchmark_cache.py`。该测试与浏览器测试使用临时数据库，不修改个人职位库。
-
-## 外部程序 API
-
-网页是产品的一个调用端。外部程序与AI工具使用版本化的 `/api/v1`，无需操作网页，也无需读取职位数据库。
-
-- 文档：http://127.0.0.1:8765/api-docs
-- OpenAPI：http://127.0.0.1:8765/api/v1/openapi.json
-- 认证：`Authorization: Bearer TOKEN`。外部令牌与网页会话令牌独立，保存在 `data/secrets/external_api.bin` 中，通过 Windows DPAPI 加密，重启后保持有效。
-- 首次启动服务后，使用 `python server.py --print-api-token` 查看本机凭证；也可通过至少24字符的 `JOB_HUNTER_API_TOKEN` 环境变量设置。
-- 默认只监听 `127.0.0.1`，供本机外部程序调用；未开启公网访问。
-
-```powershell
-# 独立客户端：触发产品采集 → 查询任务 → 调用产品搜索
-python client.py search --preset reverse --companies 字节跳动 --sources bytedance --collect --keywords 逆向 --wait 30 --output artifacts/reverse-search.json
-```
-
-客户端除读取本机API凭证外，仅通过HTTP调用产品。也可以复制独立的 `client.py` 并设置环境变量，连接产品使用。
-
-先检查计划、再采集或恢复查询：
-
-```powershell
-python client.py plan --preset reverse --companies ByteDance --sources 字节跳动官网 BOSS直聘 猎聘
-python client.py search --preset reverse --companies ByteDance --sources 字节跳动官网 --collect --retry-failed --keywords 逆向 --wait 30
-python client.py task 6 --wait 0
-```
-
-`POST /api/v1/search/plan` 不启动任务，返回渠道 `readiness`、可直接提交的 `collection_request`、阻塞原因和下一步操作。逆向方案默认建议“逆向、二进制、客户端安全”三个采集词，也可通过 `--keywords` 覆盖。
-
-支持常用名称别名，例如 `ByteDance` → `字节跳动`、`字节跳动官网` → `bytedance`；响应的 `applied_filters` 返回实际使用的名称。CLI 默认跳过需要登录、尚未实现和此前失败的来源，保留跳过原因；显式 `--retry-failed` 才重试失败来源，避免循环重复同一失败采集。
-
-搜索返回 `search_status`（`matches`、`no_match`、`no_data`）和 `data_status`（`available`、`partial`、`pending`、`unavailable`、`not_collected`），并提供 `warnings`、`next_actions`。零条数据不再只能解释为“没有匹配岗位”。账号未连接时，即使底层来源仍是 `idle`，对外也会显示 `readiness: login_required`。
-
-客户端退出码：0 表示调用完成；2 表示采集失败或数据源不可用；3 表示客户端连接或配置错误；4 表示任务仍在运行或来源忙碌。`--wait` 到期时保留任务ID，供后续 `task` 命令查询。需要持续集成时，可直接导入 `JobHunterClient`，调用 `plan()`、`collect()`、`wait()` 和 `search()`。
-
-| 方法与路径 | 行为 |
+| 来源 | 当前状态 |
 | --- | --- |
-| `GET /api/v1/catalog` | 公司目录与预设规则 |
-| `GET /api/v1/sources` | 来源、接入与认证状态 |
-| `GET /api/v1/runtime` | 服务进程PID、限制SID数量等只读诊断信息 |
-| `POST /api/v1/search` | 正则筛选、分页、来源覆盖、命中依据 |
-| `POST /api/v1/search/plan` | 来源可用性、阻塞原因、采集建议，不启动任务 |
-| `GET /api/v1/jobs/{job_id}` | 完整职位描述 |
-| `POST /api/v1/collections` | 按请求范围异步采集，返回任务ID |
-| `GET /api/v1/collections/{task_id}` | 持久化任务状态与错误码 |
-| `POST /api/v1/sources/boss/login` | 请求账号持有人在浏览器登录 |
-| `POST /api/v1/sources/boss/login/complete` | 提交登录完成核验 |
+| 字节跳动官网 | 已接入并验证真实采集，支持关键词列表与详情补充；Seed、火山引擎等业务归属根据职位文本证据筛选 |
+| DeepSeek 官网 | 已接入并验证真实采集，支持公开列表与详情补充 |
+| BOSS 直聘 | 已实现人工登录、会话保存和可见列表采集；实际扫码、账号状态与完整流程仍需使用者在本机验证 |
+| 猎聘 | 已预留入口，采集适配器待接入 |
+| 其他公司官网 | 已收录公司目录，来源适配器逐步扩展 |
 
-搜索与采集分离，均不修改网页保存的筛选条件。未指定公司与来源时使用工作区选择，关键词和规则则默认为空；`preset: "reverse"` 启用标题及描述匹配，并排除逆向物流等同名岗位。`preset` 与 `rules` 二选一；显式 `query` 会与规则取交集。
+采集基于可访问页面，存在页数限制和描述缺失的情况，结果不是官网全量职位清单。工具保留来源、原始链接和观察时间，最终招聘状态请到原站确认。不同来源的记录分别保留，当前尚未自动合并相似职位。
 
-搜索默认每页50条，最多200条，默认不返回完整描述。支持 `offset`、`include_description`、`include_rejected`。翻页时检查 `revision`，变化后应从第一页重查。
+## 快速安装
 
-逆向方案会按匹配强度排序，返回 `match_category`、`match_score`、`match_reason` 和 `match_snippet`。类别分别为标题直接命中 `direct_title`、职责或要求提及技术上下文 `technical_description`、仅列为加分项或行内“优先”条件 `bonus_skill`、相关安全方向 `related_security`、只有泛化逆向表述 `contextual_mention`。例如“逆向优秀Agent产品”附近没有二进制或客户端技术证据时归为泛化提及。可传 `match_categories: ["direct_title", "technical_description"]` 排除仅加分或弱相关岗位。`category_counts` 返回各类数量，`category_excluded_count` 与正则排除数量分别统计；这是一组可解释规则，并非岗位真实性或适配度保证。
+### 准备环境
+
+- **Windows 10 / 11**：当前登录会话和默认 API 凭证加密依赖 Windows DPAPI。
+- **Python 3.11 或更新版本**：安装时勾选 “Add Python to PATH”。
+- **Git**：用于下载代码；也可在 GitHub 点击 **Code → Download ZIP**，解压后进入项目目录。
+- 可正常访问目标招聘网站的网络。
+
+### 下载并安装
+
+在 PowerShell 中执行：
 
 ```powershell
-python client.py search --preset reverse --companies 字节跳动 --sources bytedance --match-categories direct_title technical_description
+git clone https://github.com/autorun886/Job-Hunter.git
+cd Job-Hunter
+
+# 创建独立环境，无需修改 PowerShell 执行策略
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m playwright install chromium
+
+# 启动
+.\.venv\Scripts\python.exe server.py
 ```
 
-采集返回HTTP 202；相同来源与范围的进行中任务复用。不同范围冲突时返回409，批量请求可能部分接受，未接受的来源在 `busy` 中列明。客户端通过 `terminal` 判断任务是否结束，通过 `error_code` 区分 `AUTH_REQUIRED`、`NETWORK_ACCESS_DENIED`、`COLLECTION_FAILED` 和 `CANCELLED`。来源失败与本地搜索零结果分别表达。
+看到 `Job Hunter: http://127.0.0.1:8765` 后，在浏览器打开：
 
-### 旧版匹配导出
+**[http://127.0.0.1:8765](http://127.0.0.1:8765)**
 
-预留 `POST /api/matching/jobs`，接收与搜索相同的配置并返回 `{schema_version: 1, jobs: [...]}`。职位包含稳定ID、来源、公司、标题、描述、地点、原始链接和采集时间。外部程序先读取 `/api/state` 中的 `token`，在 POST 请求头设置 `X-Job-Hunter-Token`。此接口只导出规则筛选结果，不上传简历、不调用模型。
+服务运行时请保留终端窗口，按 `Ctrl+C` 停止。下次使用只需进入项目目录，执行最后一条启动命令，已有数据与配置会保留。
 
-## 文件结构
+浏览器采集依次尝试本机 Edge、Chrome 和 Playwright Chromium。服务默认只监听本机地址，适用于个人使用。
+
+## 第一次怎么用
+
+### 1. 选公司与渠道
+
+在“发现职位”勾选关注的公司，再选择数据来源。比如先选 **字节跳动 + DeepSeek** 及对应官网。公司和渠道都可以取消选择，选择会跨启动保存。
+
+首次使用点击“刷新已选渠道”，等待职位逐批进入本地。以后即使某个来源暂时访问失败，也能继续搜索已经保存的职位。
+
+### 2. 先用方案，再收紧条件
+
+选择“逆向岗位”“AI / 大模型”“软件研发”等预设方案，填写城市或关键词，再点击“应用筛选”。
+
+以逆向方向为例：
+
+1. 选择“逆向岗位”方案。
+2. 城市填 `北京` 或 `北京市`，两种写法统一匹配。
+3. 想减少弱相关结果时，将“逆向匹配范围”设为“仅标题或技术要求”。
+4. 打开详情，查看原文、命中说明和来源链接。
+
+搜索“逆向岗”也会触发对应的智能筛选。分类结果基于可解释规则，适合辅助缩小范围，仍需自行阅读职位描述。
+
+### 3. 保存自己的搜索方式
+
+将这组条件命名为“北京核心逆向岗”，点击“保存新方案”。下次从方案列表直接选用。
+
+需要持续关注时，填写订阅名称并点击“保存为订阅”。订阅会在后续采集**首次发现匹配职位时**生成网页内提醒；创建前的历史职位不会补发，当前提醒也不包含邮件或手机推送。
+
+### 4. 把结果变成求职进度
+
+- 打开详情后，职位标为已读；勾选“只看未读新增”可集中处理还没看过的岗位。
+- 值得关注的职位加入收藏，无兴趣的职位可以忽略，也可以恢复显示。
+- 用“待研究、已投递、面试中、已结束”和备注记录进展。
+- 点击“前往原站查看与投递”，到原招聘网站完成投递。
+
+### 5. 需要登录的来源，由你完成登录
+
+使用 BOSS 时，在“数据来源”点击“连接账号”，在弹出的浏览器中扫码或正常登录，再回到工具点击“完成登录”。
+
+验证成功后，会话加密保存在本机，后续启动尝试复用。来源要求重新认证时，对应任务会暂停，等待你重新登录；点击“断开连接”会删除该来源保存的会话。
+
+## 想筛得更准？组合关键词与正则
+
+网页中点击“添加关键词条件”，选择查找位置和包含／排除方式，再用逗号分隔多个词。例如标题包含 `后端，服务端，backend`，标题排除 `实习，校招`。多个包含条件可以选择全部满足或满足任一，排除条件命中即剔除。网页会将这些词转换成匹配规则，你无需学习正则语法。
+
+需要自定义正则时，通过 API 的 `rules` 字段提交，支持 Python `re` 语法。例如：
+
+| 想表达的条件 | 字段 | 方式 | 表达式示例 |
+| --- | --- | --- | --- |
+| 标题出现后端、服务端或 Backend | 标题 | 包含 | `后端\|服务端\|backend` |
+| 描述提到 Frida、Ghidra 或独立单词 IDA | 描述 | 包含 | `Frida\|Ghidra\|\bIDA\b` |
+| 排除实习和校园招聘 | 标题 | 排除 | `实习\|校招\|校园招聘` |
+
+表格中的 `|` 表示“或”。规则默认忽略大小写；描述尚未采到的职位，不会命中描述包含条件。网页关键词输入框按普通文本处理，自定义正则请使用 API。
+
+## API 与自动化
+
+除了网页，也可以让自己的脚本或 AI 工具通过 **本机 API** 使用 Job Hunter，无需模拟网页点击或直接操作数据库。
+
+服务启动后：
+
+- [API 使用文档](http://127.0.0.1:8765/api-docs)
+- [OpenAPI 定义](http://127.0.0.1:8765/api/v1/openapi.json)
+
+在另一个 PowerShell 窗口，进入项目目录执行：
+
+```powershell
+# 搜索本地已保存的逆向职位
+.\.venv\Scripts\python.exe client.py search --preset reverse --companies ByteDance --sources bytedance --city 北京
+
+# 请求产品采集，然后查询结果；等待到期后任务可继续运行
+.\.venv\Scripts\python.exe client.py search --preset reverse --companies ByteDance --sources bytedance --collect --keywords 逆向 --wait 30
+
+# 查看保存的方案
+.\.venv\Scripts\python.exe client.py search-plans
+```
+
+API 覆盖搜索、详情、保存方案、订阅、职位状态、采集任务和取消／续跑。客户端默认读取本机加密 API 凭证；其他调用端使用 `Authorization: Bearer TOKEN`，可运行 `.\.venv\Scripts\python.exe server.py --print-api-token` 查看令牌，请妥善保管。
+
+简历匹配留给外部程序通过职位接口自行接入；当前核心是职位聚合与规则筛选。
+
+## 数据放在哪里
+
+默认保存在项目下的 `data/`，包括职位数据库、配置、任务、备注、订阅、来源快照，以及加密的会话与 API 凭证。这些文件已被 Git 忽略。
+
+备份时建议先停止服务，再复制 `data/`。会话与默认 API 凭证绑定 Windows 账户及其加密环境，换电脑或账户后可能需要重新登录并重建凭证。采集会连接所选招聘网站，本地运行也需要正常的网络访问。
+
+## 常见问题
+
+**为什么搜索结果是空的？** 先看“数据来源”：是否已采集、公司与渠道是否匹配、是否需要登录。再尝试放宽关键词、城市和筛选条件。空结果既可能是没有匹配，也可能是数据尚未到达，页面与 API 会分别提示。
+
+**为什么选了某家公司，却没有采集？** 公司目录与来源适配器独立。请对照上面的接入表；当前并非目录中的每家公司都有已接入官网。
+
+**关掉程序还会定时更新吗？** 定时采集随服务运行，服务停止后暂停；订阅提醒也在后续采集时产生。更新间隔可在“数据来源”设置，默认 6 小时。
+
+**出现 `NETWORK_ACCESS_DENIED` 怎么办？** 先确认浏览器能访问目标网站，再在正常用户终端重新启动本工具；受限执行环境可能限制采集服务联网。详细诊断见[运行参考](docs/REFERENCE.md)。
+
+**端口被占用了？** 启动时指定端口：`.\.venv\Scripts\python.exe server.py --port 8766`，然后访问 `http://127.0.0.1:8766`。也可用 `--data` 指定独立数据目录；自定义目录及其中凭证请自行妥善保管。
+
+## 开发与扩展
 
 ```text
-src/                  Python 应用源码
-  server.py           本地 HTTP 服务与静态页面
-  api_v1.py           外部 API 与 OpenAPI 定义
-  client.py           外部 API 客户端与 CLI
-  catalog.py          公司分类、来源配置
-  domain.py           公司归属、城市名称匹配
-  search_config.py    网页、API、方案与订阅的公共筛选配置
-  rules.py            具有进程超时的正则执行
-  matching.py         职位相关性与匹配依据
-  discovery.py        来源可用性与采集建议
-  storage.py          SQLite 存储、方案、职位状态与订阅
-  cache.py            搜索结果缓存
-  adapters.py         招聘页面适配与账号核验
-  tasks.py            调度、增量采集、取消与续跑
-  sessions.py         DPAPI 会话加解密
-  credentials.py      API 凭证管理
-  runtime_info.py     服务进程诊断
-web/                  无构建依赖的前端与 API 文档
-tests/                单元测试、浏览器验证与缓存基准
-docs/                 产品说明与架构设计
-server.py             服务启动入口
-client.py             客户端入口，兼容外部导入
-start.cmd             Windows 双击启动
-requirements.txt      Python 依赖
-data/                 本机数据、登录状态与凭证（Git 忽略）
-artifacts/            测试截图和运行结果（Git 忽略）
+src/              Python 源码：采集、搜索、存储、调度和 API
+web/              网页界面与 API 文档
+tests/            自动化测试、浏览器验证与缓存基准
+docs/             产品、架构与运行参考
+server.py         服务启动入口
+client.py         命令行与 Python 客户端入口
+start.cmd         使用当前 Python 环境启动服务
+requirements.txt  Python 依赖
 ```
 
-新增来源只需在 `src/adapters.py` 实现适配器并在 `src/catalog.py` 注册。公司目录与来源接入状态独立，目录收录不代表已接入。设计文档见 [架构设计](docs/DESIGN.md) 与 [产品说明](docs/PRODUCT.md)。
+新增来源可在 `src/adapters.py` 实现适配器，并在 `src/catalog.py` 注册。详细说明：[架构设计](docs/DESIGN.md) · [产品说明](docs/PRODUCT.md) · [运行与 API 参考](docs/REFERENCE.md)。
 
-在仓库根目录运行 `python server.py` 或 `python -m src` 启动服务；客户端使用 `python client.py` 或 `python -m src.client`。源码内部使用相对导入，数据和前端路径以仓库根目录定位。
-
-## 日常搜索工作流
-
-网页可保存、更新和重放搜索方案。网页搜索、外部 API 与订阅使用同一套筛选逻辑；关联方案的订阅随方案更新，删除方案后订阅保留最后条件快照。修改筛选但尚未更新方案时，新订阅保存当前条件。
-
-地点 `北京` 和 `北京市` 等常见写法统一匹配。默认智能关键词把“逆向岗”识别为逆向规则方案，`query_mode: "literal"` 保留逐字搜索。字节 Seed、火山引擎等业务选择根据职位中的团队证据归属到母公司来源，覆盖范围仍取决于原始职位信息。
-
-“仅看未读新增”表示尚未打开的职位；打开详情会标记已读。支持忽略、恢复、收藏、备注，以及 `new / researching / applied / interviewing / closed` 投递状态。`since` 可按首次发现时间筛选。来源的最近观察时间与详情完整度单独展示，长期未观察不直接推断职位已下架。
-
-采集按列表页和详情逐批落库，搜索可立即读取已到达的数据。取消保留已采集职位、断点和登录会话；续跑跳过完成的详情。列表尚未完成时会重新读取列表，取消在当前页面操作结束后的检查点生效。新鲜完整详情按刷新间隔复用；列表摘要不会覆盖已保存的完整描述。
-
-```powershell
-python client.py search --plan-id 1 --city 北京市 --only-new
-python client.py task 18 --cancel
-python client.py task 18 --resume
-python client.py search-plans
-python client.py notifications
-```
-
-新增接口：`GET/POST /api/v1/search-plans`、`POST /search-plans/{id}/update`、`POST /search-plans/{id}/delete`、`POST /jobs/{id}/state`、`GET/POST /subscriptions`、`GET /notifications`、`POST /notifications/read`、`GET /collections`、`POST /collections/{id}/cancel`、`POST /collections/{id}/resume`（均带 `/api/v1` 前缀）。搜索接受 `plan_id` 并允许请求字段覆盖方案。Python 客户端提供 `save_plan()`、`subscribe()`、`job_state()`、`cancel()`、`resume()`。
-
-## 验证命令
+在安装好依赖的 Python 环境中运行：
 
 ```powershell
 python -m unittest discover -s tests -v
 python tests/browser_smoke.py
-node --check web/app.js
-python -m compileall -q src server.py client.py
 ```
 
-接入参考：[DeepSeek 招聘](https://talent.deepseek.com/)、[字节招聘](https://jobs.bytedance.com/experienced/position)、[Playwright 认证状态文档](https://playwright.dev/python/docs/auth)。
+浏览器验证与缓存基准使用临时数据库，测试截图和结果保存在被 Git 忽略的 `artifacts/` 中。
