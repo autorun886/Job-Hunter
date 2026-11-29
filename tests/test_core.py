@@ -61,15 +61,6 @@ class CoreTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "超过3秒"):
             evaluate([posting(title="a" * 10000 + "!")], [{"field": "title", "kind": "include", "pattern": "(a+)+$"}])
 
-    def test_subscription_notifies_only_new_matching_jobs_once(self):
-        filters = {**DEFAULTS, "rules": [{"field": "title", "kind": "include", "pattern": "Python"}]}
-        with self.store.connect() as db:
-            db.execute("INSERT INTO subscriptions(name,filters,created) VALUES (?,?,?)", ("fixture", json.dumps(filters), "2026-01-01"))
-        added = self.store.ingest("deepseek", [posting(), posting(external_id="two", title="产品经理")])
-        self.store.notify(added, evaluate)
-        self.store.notify(added, evaluate)
-        self.assertEqual(len(self.store.notifications()), 1)
-
     def test_validation(self):
         for invalid in [{"companies": ["不存在"]}, {"sources": "boss"}, {"interval_minutes": 0}, {"rules": [{"field": "no", "kind": "include", "pattern": "x"}]}]:
             with self.assertRaises(ValueError):

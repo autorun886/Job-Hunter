@@ -9,7 +9,6 @@ from .discovery import source_readiness, explain_search
 from .runtime_info import process_runtime
 from .matching import CATEGORIES, classify_reverse
 from .search_config import SEARCH_FIELDS, portable_filters
-from .storage import now
 from .requirements import enrich
 from .recommendations import Recommendations
 
@@ -79,12 +78,10 @@ class ExternalAPI:
         return self.validate(base)
 
     def get(self, path):
+        if path.startswith(('/api/v1/subscriptions','/api/v1/notifications')):
+            raise APIError(410,'FEATURE_REMOVED','订阅提醒已移除；可使用保存的搜索复用条件')
         if path=='/api/v1/search-plans':
             return {'plans':self.store.plans()},200
-        if path=='/api/v1/subscriptions':
-            return {'subscriptions':self.store.subscriptions()},200
-        if path=='/api/v1/notifications':
-            return {'notifications':self.store.notifications()},200
         if path=='/api/v1/collections':
             with self.store.connect() as db:
                 rows=[dict(r) for r in db.execute('SELECT id,source,started,ended,status,message,count,error_code FROM runs ORDER BY id DESC LIMIT 50')]
@@ -122,6 +119,8 @@ class ExternalAPI:
         raise APIError(404, 'NOT_FOUND', '接口路径不存在')
 
     def post(self, path, body):
+        if path.startswith(('/api/v1/subscriptions','/api/v1/notifications')):
+            raise APIError(410,'FEATURE_REMOVED','订阅提醒已移除；可使用保存的搜索复用条件')
         if path=='/api/v1/search-plans':
             if set(body)-{'name','filters'}:
                 raise APIError(400,'UNKNOWN_FIELDS','方案参数无效')
@@ -143,38 +142,6 @@ class ExternalAPI:
             filters=self.filters(body.get('filters',previous['filters']))
             plan=self.store.save_plan(body.get('name',previous['name']),portable_filters(filters),identity)
             return {'plan':plan},200
-        if path=='/api/v1/subscriptions':
-            identity=body.get('plan_id')
-            if identity is not None:
-                integer(identity,'plan_id',1,10_000_000)
-                plan=self.store.plan(identity)
-                if not plan:
-                    raise APIError(404,'PLAN_NOT_FOUND','搜索方案不存在')
-                filters=self.filters(plan['filters'])
-            else:
-                filters=self.filters(body.get('filters',{}))
-            name=str(body.get('name','')).strip()
-            if not name or len(name)>80 or not filters['companies'] or not filters['sources']:
-                raise APIError(400,'INVALID_ARGUMENT','请填写订阅名称并选择公司、来源')
-            with self.store.connect() as db:
-                sub_id=db.execute('INSERT INTO subscriptions(name,filters,created,plan_id) VALUES (?,?,?,?)',(name,json.dumps(portable_filters(filters)),now(),identity)).lastrowid
-            return {'subscription':{'id':sub_id,'name':name,'plan_id':identity}},201
-        match=re.fullmatch(r'/api/v1/subscriptions/(\d+)/delete',path)
-        if match:
-            with self.store.connect() as db:
-                db.execute('DELETE FROM notifications WHERE subscription=?',(int(match[1]),))
-                db.execute('DELETE FROM subscriptions WHERE id=?',(int(match[1]),))
-            return {'deleted':True},200
-        if path=='/api/v1/notifications/read':
-            with self.store.connect() as db:
-                ids=body.get('ids')
-                if ids is None:
-                    db.execute('UPDATE notifications SET seen=1')
-                else:
-                    if not isinstance(ids,list) or len(ids)>100 or any(type(i) is not int for i in ids):
-                        raise APIError(400,'INVALID_ARGUMENT','ids 应为最多100项的整数数组')
-                    db.executemany('UPDATE notifications SET seen=1 WHERE id=?',[(i,) for i in ids])
-            return {'updated':True},200
         match=re.fullmatch(r'/api/v1/jobs/([a-f0-9]{24})/state',path)
         if match:
             try:
@@ -307,16 +274,14 @@ def openapi():
     schemas['SearchResponse']={'type':'object','required':['jobs','total','candidate_count','rejected_count','revision','page','coverage','search_status','data_status'],'properties':{'jobs':{'type':'array','items':{'$ref':'#/components/schemas/Job'}},'rejected':{'type':'array','items':{'$ref':'#/components/schemas/Job'}},'total':{'type':'integer'},'candidate_count':{'type':'integer'},'rejected_count':{'type':'integer'},'revision':{'type':'integer'},'cache_hit':{'type':'boolean'},'search_status':{'type':'string','enum':['matches','no_match','no_data']},'data_status':{'type':'string','enum':['available','partial','pending','unavailable','not_collected']},'warnings':{'type':'array','items':{'type':'object'}},'next_actions':{'type':'array','items':{'type':'object'}},'page':{'type':'object','properties':{'offset':{'type':'integer'},'limit':{'type':'integer'},'has_more':{'type':'boolean'}}},'coverage':{'type':'object'},'applied_filters':{'type':'object'},'request_id':{'type':'string'}}}
     schemas['CollectionResponse']={'type':'object','properties':{'tasks':{'type':'array','items':{'type':'object','properties':{'task_id':{'type':'integer'},'source':{'type':'string'},'reused':{'type':'boolean'}}}},'busy':{'type':'array','items':{'type':'object'}},'poll_after_seconds':{'type':'integer'},'request_id':{'type':'string'}}}
     schemas['PlanRequest']={'type':'object','additionalProperties':False,'properties':{'name':{'type':'string','minLength':1,'maxLength':80},'filters':{'$ref':'#/components/schemas/SearchRequest'}}}
-    schemas['SubscriptionRequest']={'type':'object','additionalProperties':False,'required':['name'],'properties':{'name':{'type':'string','minLength':1,'maxLength':80},'plan_id':{'type':'integer','minimum':1},'filters':{'$ref':'#/components/schemas/SearchRequest'}}}
     schemas['JobStateRequest']={'type':'object','additionalProperties':False,'minProperties':1,'properties':{'favorite':{'type':'boolean'},'ignored':{'type':'boolean'},'seen':{'type':'boolean'},'workflow_status':{'type':'string','enum':['new','researching','applied','interviewing','closed']},'note':{'type':'string','maxLength':5000}}}
-    schemas['NotificationReadRequest']={'type':'object','additionalProperties':False,'properties':{'ids':{'type':'array','maxItems':100,'items':{'type':'integer'}}}}
     job_properties.update({'ignored':{'type':'integer','enum':[0,1]},'workflow_status':{'type':'string'},'note':{'type':'string'},'seen_at':{'type':['string','null']},'description_kind':{'type':'string','enum':['listing','full','legacy']},'detail_fetched_at':{'type':['string','null']},'observation_state':{'type':'string','enum':['recently_observed','stale']},'company_memberships':{'type':'array','items':{'type':'string'}}})
     paths = {}
     operations = [('get','/health','健康状态',None,200),('get','/catalog','公司目录与筛选方案',None,200),('get','/sources','渠道与认证状态',None,200),('post','/search','搜索本地职位，不隐式采集','SearchRequest',200),('post','/collections','按请求范围异步采集，不修改网页设置','CollectionRequest',202),('get','/collections/{task_id}','查询持久化任务状态',None,200),('get','/jobs/{job_id}','读取完整职位',None,200),('post','/sources/{source_id}/login','账号持有人在浏览器中登录',None,202),('post','/sources/{source_id}/login/complete','提交登录完成核验',None,202)]
     operations.append(('post','/search/plan','检查来源可用性并生成采集请求，不启动任务','SearchRequest',200))
     operations.append(('get','/jobs/{job_id}/similar','推荐本机相似岗位，最多6个，返回shared_keywords说明共同关键词',None,200))
     operations.append(('get','/runtime','读取产品进程标识和限制信息，不发起外网请求',None,200))
-    operations.extend([('get','/collections','最近50个任务',None,200),('post','/collections/{task_id}/cancel','请求取消，保留已采集数据和会话',None,202),('post','/collections/{task_id}/resume','从持久化断点续跑，详情跳过已完成项',None,202),('get','/search-plans','列出保存的搜索方案',None,200),('post','/search-plans','保存可重放的搜索方案','PlanRequest',201),('post','/search-plans/{plan_id}/update','更新搜索方案，关联订阅同步生效','PlanRequest',200),('post','/search-plans/{plan_id}/delete','删除方案，订阅保留最后条件快照',None,200),('post','/jobs/{job_id}/state','收藏、忽略、已读、投递状态和备注','JobStateRequest',200),('get','/subscriptions','列出订阅',None,200),('post','/subscriptions','订阅方案或筛选快照','SubscriptionRequest',201),('post','/subscriptions/{subscription_id}/delete','删除订阅',None,200),('get','/notifications','最近100条新职位提醒',None,200),('post','/notifications/read','标记提醒已读；省略ids表示全部','NotificationReadRequest',200)])
+    operations.extend([('get', '/collections', '最近50个任务', None, 200), ('post', '/collections/{task_id}/cancel', '请求取消，保留已采集数据和会话', None, 202), ('post', '/collections/{task_id}/resume', '从持久化断点续跑，详情跳过已完成项', None, 202), ('get', '/search-plans', '列出保存的搜索方案', None, 200), ('post', '/search-plans', '保存可重放的搜索方案', 'PlanRequest', 201), ('post', '/search-plans/{plan_id}/update', '更新保存的搜索条件', 'PlanRequest', 200), ('post', '/search-plans/{plan_id}/delete', '删除保存的搜索', None, 200), ('post', '/jobs/{job_id}/state', '收藏、忽略、已读、投递状态和备注', 'JobStateRequest', 200)])
     for method,path,summary,schema,status in operations:
         operation={'summary':summary,'responses':{str(status):{'description':'成功','content':{'application/json':{'schema':{'type':'object'}}}},'400':{'$ref':'#/components/responses/Error'},'401':{'$ref':'#/components/responses/Error'},'404':{'$ref':'#/components/responses/Error'},'409':{'$ref':'#/components/responses/Error'},'422':{'$ref':'#/components/responses/Error'}}}
         response_schema = {'/search':{'$ref':'#/components/schemas/SearchResponse'},'/collections':{'$ref':'#/components/schemas/CollectionResponse'},'/collections/{task_id}':{'type':'object','properties':{'task':{'$ref':'#/components/schemas/Task'},'request_id':{'type':'string'}}},'/jobs/{job_id}':{'type':'object','properties':{'job':{'$ref':'#/components/schemas/Job'},'request_id':{'type':'string'}}}}.get(path)

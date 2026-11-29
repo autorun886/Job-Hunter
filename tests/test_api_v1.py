@@ -48,8 +48,8 @@ class ExternalAPITests(unittest.TestCase):
         self.assertEqual(len(self.client.search(**{**filters,'recruitment_type':'intern','recruitment_season':''})['jobs']),1)
         plan=self.client.save_plan('2027秋招',**filters)['plan']
         self.assertEqual(len(self.client.search(plan_id=plan['id'])['jobs']),1)
-        self.client.subscribe('秋招更新',plan_id=plan['id'])
-        self.assertEqual(self.store.subscriptions()[0]['filters']['recruitment_season'],'autumn')
+        with self.assertRaises(JobHunterError) as removed:self.client.request('/subscriptions',{'name':'秋招更新','plan_id':plan['id']})
+        self.assertEqual(removed.exception.status,410)
 
     def test_similar_jobs_endpoint_and_not_found(self):
         self.store.ingest('deepseek',[
@@ -79,8 +79,8 @@ class ExternalAPITests(unittest.TestCase):
         plan=self.client.save_plan('北京本科',**filters)['plan']
         self.assertEqual(plan['filters']['education'],'bachelor')
         self.assertEqual(len(self.client.search(**plan['filters'])['jobs']),1)
-        self.client.subscribe('本科提醒',plan_id=plan['id'])
-        self.assertEqual(self.store.subscriptions()[0]['filters']['experience'],'mid')
+        with self.assertRaises(JobHunterError) as removed:self.client.request('/subscriptions',{'name':'本科提醒','plan_id':plan['id']})
+        self.assertEqual(removed.exception.payload['error']['code'],'FEATURE_REMOVED')
         self.assertEqual(self.store.settings()['query'],'网页保留的搜索词')
 
     def setUp(self):
@@ -109,6 +109,10 @@ class ExternalAPITests(unittest.TestCase):
         with urllib.request.urlopen(self.base+'/api/v1/openapi.json') as response:
             document = json.load(response)
             self.assertIn('/collections/{task_id}', document['paths'])
+            self.assertNotIn('/subscriptions',document['paths'])
+            self.assertNotIn('/notifications',document['paths'])
+        with self.assertRaises(JobHunterError) as removed:self.client.request('/notifications')
+        self.assertEqual(removed.exception.status,410)
         with self.assertRaises(JobHunterError) as error:
             JobHunterClient('ui-token',self.base).search()
         self.assertEqual(error.exception.status,401)

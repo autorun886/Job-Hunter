@@ -9,7 +9,6 @@ from datetime import datetime, timezone
 
 from .adapters import AuthRequired, CollectionStopped, RateLimited, browser_context_options, browser_launch, check_auth, collect, is_authenticated
 from .catalog import SOURCES
-from .rules import evaluate
 from .sessions import SessionStore
 from .storage import now
 from .runtime_info import process_runtime
@@ -135,7 +134,6 @@ class Tasks:
                     completed.add(row['external_id'])
             checkpoint.update(job_ids=sorted(known_ids),new_ids=sorted(pending_new),completed_details=sorted(completed))
             self.store.save_checkpoint(run,sid,checkpoint)
-            self.store.notify(list(pending_new),evaluate)
         browser = None
         slot_acquired = False
         try:

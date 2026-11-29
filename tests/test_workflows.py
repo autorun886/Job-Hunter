@@ -64,23 +64,13 @@ class WorkflowTests(unittest.TestCase):
         self.assertTrue(self.tasks.enabled(next(s for s in SOURCES if s['id']=='aliyun'),child))
         self.assertFalse(self.tasks.enabled(next(s for s in SOURCES if s['id']=='taotian'),child))
 
-    def test_web_api_plan_and_subscription_share_categories(self):
+    def test_web_api_and_saved_search_share_categories(self):
         filters={'companies':['字节跳动'],'sources':['bytedance'],'city':'北京市','preset':'reverse','match_categories':['direct_title','technical_description']}
         plan=self.client.request('/search-plans',{'name':'北京逆向岗','filters':filters})['plan']
-        sub=self.client.request('/subscriptions',{'name':'新机会','plan_id':plan['id']})['subscription']
-        added=self.store.ingest('bytedance',[job(),job('bonus',title='数据分析师',description='职位要求\n风控数据分析。\n加分项\n客户端逆向。')])
+        self.store.ingest('bytedance',[job(),job('bonus',title='数据分析师',description='职位要求\n风控数据分析。\n加分项\n客户端逆向。')])
         api=self.client.search(plan_id=plan['id'])
-        web=self.web_search(filters)
-        self.assertEqual([j['id'] for j in api['jobs']],[j['id'] for j in web['jobs']])
+        self.assertEqual([j['id'] for j in api['jobs']],[j['id'] for j in self.web_search(filters)['jobs']])
         self.assertEqual(api['total'],1)
-        self.store.notify(added,evaluate)
-        notifications=self.client.request('/notifications')['notifications']
-        self.assertEqual(len(notifications),1)
-        self.assertEqual(notifications[0]['subscription'],sub['id'])
-        self.assertEqual(notifications[0]['job'],api['jobs'][0]['id'])
-        self.client.request(f"/search-plans/{plan['id']}/update",{'filters':{**filters,'city':'上海'}})
-        extra=self.store.ingest('bytedance',[job('later')]);self.store.notify(extra,evaluate)
-        self.assertEqual(len(self.client.request('/notifications')['notifications']),1)
 
     def test_job_processing_and_full_description_survive_refresh(self):
         identity=self.store.ingest('bytedance',[job()])[0]

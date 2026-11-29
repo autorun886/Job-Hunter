@@ -200,14 +200,6 @@ class Store:
             result.append(row)
         return result
 
-    def subscriptions(self):
-        with self.connect() as db:
-            rows=[dict(r) for r in db.execute("SELECT id,name,created,plan_id,filters FROM subscriptions ORDER BY id DESC")]
-        for row in rows:
-            plan=self.plan(row['plan_id']) if row['plan_id'] else None
-            row['filters']=plan['filters'] if plan else json.loads(row['filters'])
-        return rows
-
     def coverage(self, filters):
         companies, sources = filters['companies'], filters['sources']
         counts = {}
@@ -219,25 +211,6 @@ class Store:
         selected = [s for s in SOURCES if s['id'] in sources and (not s['companies'] or set(s['companies']) & set(companies))]
         supported = {c for c in companies if any(s['adapter'] and (not s['companies'] or c in s['companies']) for s in selected)}
         return {'scope_count': sum(r['count'] for r in counts.values()), 'missing_description': sum(r['missing'] for r in counts.values()),'incomplete_details':sum(r['description_kind']!='full' for r in scoped),'stale_count':sum(r['observation_state']=='stale' for r in scoped),'coverage_limit':'仅代表已观察到的页面，尚未核实下架', 'uncovered_companies': [c for c in companies if c not in supported], 'sources': [{**states[s['id']], 'name': s['name'], 'adapter_ready': bool(s['adapter']), 'scope_count': counts.get(s['id'], {}).get('count', 0)} for s in selected]}
-
-    def notify(self, added, matcher):
-        if not added:
-            return
-        with self.connect() as db:
-            subscriptions = list(db.execute("SELECT * FROM subscriptions"))
-        from .cache import SearchCache
-        from .rules import evaluate
-        from .search_config import normalize_filters
-        searches=SearchCache(self,evaluate)
-        for sub in subscriptions:
-            stored=self.plan(sub['plan_id']) if sub['plan_id'] else None
-            filters=normalize_filters(stored['filters'] if stored else json.loads(sub['filters']))
-            try:
-                hits=[j for j in searches.search(filters)['jobs'] if j['id'] in added and j['first_seen']>=sub['created']]
-            except ValueError:
-                continue
-            with self.connect() as db:
-                db.executemany("INSERT OR IGNORE INTO notifications(subscription,job,created) VALUES (?,?,?)", [(sub["id"], j["id"], now()) for j in hits])
 
     def job_state(self, identity, changes):
         allowed={'favorite','ignored','workflow_status','note','seen'}
@@ -301,8 +274,3 @@ class Store:
                 batch=identities[start:start+400]
                 rows.extend(dict(r) for r in db.execute(f"SELECT * FROM jobs WHERE id IN ({','.join('?' for _ in batch)})",batch))
         return rows
-
-    def notifications(self):
-        with self.connect() as db:
-            return [dict(r) for r in db.execute("""SELECT n.*, j.title,j.company,s.name FROM notifications n
-              JOIN jobs j ON j.id=n.job JOIN subscriptions s ON s.id=n.subscription ORDER BY n.id DESC LIMIT 100""")]

@@ -122,10 +122,10 @@ def main():
                 assert store.settings()['query'] == ''
                 page.locator('#reset-filters').click()
                 page.wait_for_function("() => !document.querySelector('#search-submit').disabled")
-                page.locator('#preset-product').click()
+                page.locator('#query').fill('产品经理');page.locator('#search-submit').click()
                 page.wait_for_function("() => document.querySelectorAll('.job-row').length===1")
                 assert page.locator('#results').inner_text().find('产品经理') >= 0
-                page.locator('#preset-all').click()
+                page.locator('#reset-filters').click()
                 page.wait_for_function("() => document.querySelectorAll('.job-row').length===2")
                 assert page.locator('#scope-options').is_hidden()
                 assert page.locator('#scope-summary').is_visible()
@@ -134,12 +134,30 @@ def main():
                 assert page.locator('#toggle-scope').get_attribute('aria-expanded') == 'false'
                 page.locator('#toggle-scope').click()
                 assert page.locator('#scope-options').is_visible()
-                # Presets replace existing rules and apply immediately, even on repeat use.
+                assert page.locator('.preset-line').count()==0
+                assert page.locator('.nav[data-view="subscriptions"]').count()==0
+                assert page.locator('#collect-search').count()==0
+                page.route('**/api/refresh',lambda route:route.fulfill(status=200,content_type='application/json',body='{"queued":[]}'))
+                page.locator('#query').fill('Python')
+                page.locator('#update-mode').select_option('query')
+                page.locator('#refresh').click()
+                page.wait_for_function("() => !document.querySelector('#refresh').disabled")
+                assert store.settings()['collection_keywords']==['Python']
+                page.locator('#update-mode').select_option('default')
+                page.locator('#refresh').click()
+                page.wait_for_function("() => !document.querySelector('#refresh').disabled")
+                assert store.settings()['collection_keywords']==[]
+                page.unroute('**/api/refresh')
                 for _ in range(2):
-                    page.locator('#preset-ai').click()
+                    page.locator('#query').fill('Python')
+                    page.locator('#search-submit').click()
                     page.wait_for_function("() => document.querySelectorAll('.job-row').length===1 && !document.querySelector('#search-submit').disabled")
-                    assert page.locator('#rules .rule').count() == 1
                 page.locator('.advanced-filters').evaluate('(e)=>e.open=true')
+                page.locator('#query').fill('')
+                page.locator('#add-rule').click()
+                page.locator('#rules [data-terms]').fill('Python')
+                page.locator('#search-submit').click()
+                page.wait_for_function("() => !document.querySelector('#search-submit').disabled")
                 page.locator('#rules .rule-remove').click()
                 assert page.locator('#filter-status').is_visible()
                 page.locator('#search-submit').click()
@@ -174,7 +192,7 @@ def main():
                 page.locator('[data-category="selected"]').click()
                 assert page.locator('#company-groups [data-company]').count()==2
                 page.locator('[data-category="all"]').click()
-                assert not page.locator('.collection-options').evaluate('(el) => el.open')
+                assert page.locator('.collection-options').count()==0
                 page.get_by_role("button", name="＋ 添加关键词条件", exact=True).click()
                 page.get_by_role("textbox", name="条件关键词", exact=True).fill("python")
                 assert page.locator('#filter-status').is_visible()
@@ -279,33 +297,13 @@ def main():
                 assert not store.plans()
                 assert len(search_requests)==before_save_requests
                 page.locator('#query').fill(applied_query)
-                page.get_by_role('button',name='保存为新方案',exact=True).click()
+                page.get_by_role('button',name='另存搜索',exact=True).click()
                 page.wait_for_function("() => document.querySelector('#saved-plan').value!=='' && !document.querySelector('#save-plan').disabled")
                 assert len(search_requests)==before_save_requests
                 page.reload()
                 page.get_by_role('button',name='测试数据 · Python 大模型工程师',exact=True).wait_for()
                 assert page.locator('#saved-plan').input_value()!=''
                 page.locator('#save-options').evaluate('(el)=>el.open=true')
-                page.locator("#subscription-name").fill("测试订阅")
-                page.get_by_role("button", name="订阅这组条件", exact=True).click()
-                page.wait_for_function("() => document.querySelector('#subscription-name').value===''")
-                assert store.subscriptions()[0]['plan_id']==int(page.locator('#saved-plan').input_value())
-                page.locator('#query').fill('Python')
-                page.locator('#subscription-name').fill('临时筛选订阅')
-                count_before=len(store.subscriptions())
-                page.locator('#subscribe').click()
-                assert len(store.subscriptions())==count_before
-                page.locator('#search-submit').click()
-                page.wait_for_function("() => !document.querySelector('#search-submit').disabled")
-                page.get_by_role('button',name='订阅这组条件',exact=True).click()
-                page.wait_for_function("() => document.querySelector('#subscription-name').value===''")
-                assert store.subscriptions()[0]['plan_id'] is None
-                assert store.subscriptions()[0]['filters']['query']=='Python'
-                with store.connect() as db:
-                    db.execute('DELETE FROM subscriptions WHERE plan_id IS NULL')
-                page.locator('#query').fill('')
-                page.locator('#search-submit').click()
-                page.wait_for_function("() => !document.querySelector('#search-submit').disabled")
                 page.get_by_role("button", name="查看被排除职位", exact=True).click()
                 page.get_by_role("button", name="测试数据 · 产品经理", exact=True).wait_for()
                 page.get_by_role("button", name="返回命中职位", exact=True).click()
@@ -340,10 +338,17 @@ def main():
                 page.get_by_role("button", name="保存设置", exact=True).click()
                 page.wait_for_function("() => document.querySelector('#toast').textContent==='更新设置已保存'")
                 assert store.settings()["interval_minutes"] == 30
-                page.locator('.nav[data-view="subscriptions"]').click()
-                page.get_by_text("测试订阅", exact=True).wait_for()
-                page.get_by_role("button", name="删除订阅", exact=True).click()
-                page.get_by_text("把一组规则保存下来", exact=True).wait_for()
+                # Old direction presets migrate to the single keyword input, including after reload.
+                legacy=store.save_plan('旧逆向搜索',{**DEFAULTS,'companies':['DeepSeek'],'sources':['deepseek'],'preset':'reverse'})
+                page.reload()
+                page.get_by_role('heading',name='先设置意向公司',exact=True).wait_for()
+                page.locator('#save-options').evaluate('(el)=>el.open=true')
+                page.locator('#saved-plan').select_option(str(legacy['id']))
+                page.wait_for_function("() => document.querySelector('#query').value==='逆向岗' && !document.querySelector('#search-submit').disabled")
+                assert page.locator('#rules .rule').count()==0
+                page.reload()
+                page.wait_for_function("() => document.querySelector('#query').value==='逆向岗' && !document.querySelector('#search-submit').disabled")
+                assert page.locator('#rules .rule').count()==0
                 # Exercise adapter parsing in a real browser with deterministic pages.
                 fixture_context = browser.new_context(**browser_context_options())
                 fixture_page = fixture_context.new_page()
@@ -457,7 +462,7 @@ def main():
                 fixture_page.close()
                 assert not errors, errors
                 browser.close()
-            print(json.dumps({"status": "passed", "checks": ["search", "regex", "evidence", "favorites", "plans", "unread", "ignore/restore", "notes/status", "linked/snapshot subscriptions", "stream/resume", "exclusions", "selection persistence", "schedule", "desktop/tablet/mobile overflow", "console"], "artifacts": str(artifacts)}, ensure_ascii=True))
+            print(json.dumps({"status": "passed", "checks": ["search", "regex", "evidence", "favorites", "plans", "unread", "ignore/restore", "notes/status", "stream/resume", "exclusions", "selection persistence", "schedule", "desktop/tablet/mobile overflow", "console"], "artifacts": str(artifacts)}, ensure_ascii=True))
         finally:
             server.shutdown()
             server.server_close()

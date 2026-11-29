@@ -1,4 +1,4 @@
-"""One normalization interface for web, API, saved plans and subscriptions."""
+"""One normalization interface for web, API and saved searches."""
 import copy
 import json
 from datetime import datetime, timezone
@@ -78,7 +78,7 @@ def normalize_filters(value):
     if result['query_mode']=='smart' and result['query'] in {'逆向岗','逆向岗位','逆向工程师','逆向工程岗位'} and (result['preset']=='reverse' or not result['rules']):
         result['preset']='reverse'
         result['effective_query']=''
-        result['query_hint']='已将职位意图解析为逆向搜索方案；使用 literal 模式可严格匹配原文'
+        result['query_hint']='已扩展逆向技术关键词，并排除物流、退货等同名岗位。'
     if result['preset']=='reverse':
         result['rules']=copy.deepcopy(REVERSE_RULES)
         result['mode']='all'

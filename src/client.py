@@ -52,9 +52,6 @@ class JobHunterClient:
     def job_state(self, job_id, **changes):
         return self.request(f'/jobs/{job_id}/state', changes)
 
-    def subscribe(self, name, plan_id=None, **filters):
-        return self.request('/subscriptions', {'name':name, **({'plan_id':plan_id} if plan_id is not None else {'filters':filters})})
-
     def wait(self, task_id, timeout=30):
         deadline = time.monotonic()+timeout
         while True:
@@ -69,7 +66,7 @@ class JobHunterClient:
 
 def main():
     parser = argparse.ArgumentParser(description='调用 Job Hunter 产品API搜索职位')
-    parser.add_argument('command', choices=['search','sources','catalog','plan','task','search-plans','subscriptions','notifications','collections'])
+    parser.add_argument('command', choices=['search','sources','catalog','plan','task','search-plans','collections'])
     parser.add_argument('task_id', nargs='?', type=int)
     parser.add_argument('--url', default='http://127.0.0.1:8765')
     parser.add_argument('--data', type=Path, default=Path(__file__).resolve().parents[1]/'data', help='仅用于读取本机加密API凭证，不读取职位数据库')

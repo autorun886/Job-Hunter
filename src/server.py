@@ -113,7 +113,7 @@ def make_handler(store, tasks, token, port, api_token=None):
                     runs = [dict(r) for r in db.execute("SELECT * FROM runs ORDER BY id DESC LIMIT 30")]
                     for run in runs:
                         run['request'] = json.loads(run.get('request') or '{}')
-                return self.send_json({"token": token, "company_sources": {c:automatic_sources([c]) for c in COMPANIES}, "reverse_rules": REVERSE_RULES, "revision": store.job_revision(), "groups": [{"name": name, "companies": names.split("|")} for name, names in GROUPS], "sources": [{**s, **states[s["id"]], "count": counts.get(s["id"], 0), "session_saved": tasks.sessions.path(s["id"]).exists()} for s in SOURCES], "settings": {**DEFAULTS, **store.settings()}, "total": total, "runs": runs,'plans':store.plans(), "subscriptions": store.subscriptions(), "notifications": store.notifications()}, conditional=True)
+                return self.send_json({"token": token, "company_sources": {c:automatic_sources([c]) for c in COMPANIES}, "reverse_rules": REVERSE_RULES, "revision": store.job_revision(), "groups": [{"name": name, "companies": names.split("|")} for name, names in GROUPS], "sources": [{**s, **states[s["id"]], "count": counts.get(s["id"], 0), "session_saved": tasks.sessions.path(s["id"]).exists()} for s in SOURCES], "settings": {**DEFAULTS, **store.settings()}, "total": total, "runs": runs,'plans':store.plans()}, conditional=True)
             if path=='/api/search-plans' or path.startswith('/api/jobs/') or path in {'/api/subscriptions','/api/notifications'}:
                 try:
                     payload,status=external.get(path.replace('/api/','/api/v1/',1))
@@ -208,21 +208,8 @@ def make_handler(store, tasks, token, port, api_token=None):
                     else:
                         tasks.disconnect(sid)
                     return self.send_json({"ok": True})
-                if path == "/api/subscriptions":
-                    request=dict(value)
-                    if request.get('plan_id') is None:
-                        request['filters']=portable_filters(validate_filters(request.get('filters')))
-                    payload,status=external.post('/api/v1/subscriptions',request)
-                    return self.send_json(payload,status)
-                if path == "/api/subscriptions/delete":
-                    with store.connect() as db:
-                        db.execute("DELETE FROM notifications WHERE subscription=?", (value.get("id"),))
-                        db.execute("DELETE FROM subscriptions WHERE id=?", (value.get("id"),))
-                    return self.send_json({"ok": True})
-                if path == "/api/notifications/read":
-                    with store.connect() as db:
-                        db.execute("UPDATE notifications SET seen=1")
-                    return self.send_json({"ok": True})
+                if path.startswith(('/api/subscriptions','/api/notifications')):
+                    return self.send_json({'error':{'code':'FEATURE_REMOVED','message':'订阅提醒已移除'}},410)
                 if path == "/api/matching/jobs":
                     filters = validate_filters(value)
                     return self.send_json({"schema_version": 1, "jobs": searches.search(filters)["jobs"]})

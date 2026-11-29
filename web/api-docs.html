@@ -36,7 +36,7 @@ POST /api/v1/jobs/123/state
 
 POST /api/v1/collections/18/cancel  {}
 POST /api/v1/collections/18/resume  {}</pre>
-<p>方案支持 GET 列表及 POST /search-plans/{id}/update、/delete。关联订阅跟随方案更新；删除后保留条件快照。职位支持 favorite、ignored、seen、note 和 new / researching / applied / interviewing / closed 状态。搜索支持 only_new、exclude_ignored、workflow_status、since、sort。only_new 表示尚未读过；默认隐藏已忽略职位。智能关键词识别“逆向岗”；query_mode: literal 使用逐字搜索。</p>
+<p>方案支持 GET 列表及 POST /search-plans/{id}/update、/delete。保存的搜索仅负责恢复条件。职位支持 favorite、ignored、seen、note 和 new / researching / applied / interviewing / closed 状态。搜索支持 only_new、exclude_ignored、workflow_status、since、sort。only_new 表示尚未读过；默认隐藏已忽略职位。智能关键词识别“逆向岗”；query_mode: literal 使用逐字搜索。</p>
 <p>采集逐页、逐详情写入，运行中可搜索已到达数据。取消保留断点与登录状态，续跑跳过已完成详情；列表尚未完成时重新读取列表。完整详情按刷新间隔复用。详情完整度与最近观察时间不代表官网全量覆盖或确认仍在招聘。</p>
 <h2>其他接口</h2><pre>GET  /api/v1/health                         健康状态，无需令牌
 GET  /api/v1/catalog                        公司目录与筛选方案
