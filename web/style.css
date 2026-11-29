@@ -131,6 +131,9 @@ h2 span:not(.regex-symbol) { font-size: 12px; }
 .empty p { font-size: 13px; line-height: 1.9; }
 #sources-view, #subscriptions-view { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 24px; }
 .source-row { padding: 24px 0; }
+.source-group + .source-group { margin-top:32px; }
+.source-group-heading { padding:16px 0 4px; }
+.source-group-heading p { margin-top:6px; }
 .status { font-size: 11px; padding: 4px 8px; }
 .activity-row { padding: 18px 8px; }
 .notification-unread { border-radius: 6px; }

@@ -301,6 +301,10 @@ def main():
                 assert store.settings()["companies"] == []
                 page.locator('.nav[data-view="sources"]').click()
                 page.get_by_role("heading",name="网站与账号",exact=True).wait_for()
+                assert page.locator('#source-list > .source-group').first.get_attribute('aria-labelledby')=='source-group-login'
+                assert page.locator('#source-group-login').bounding_box()['y'] < page.locator('#source-group-official').bounding_box()['y']
+                assert page.locator('[aria-labelledby="source-group-login"] [data-id="boss"]').count()>0
+                page.screenshot(path=str(artifacts/'sources-desktop.png'),full_page=True)
                 page.locator("#interval").fill("30")
                 page.get_by_role("button", name="保存设置", exact=True).click()
                 page.wait_for_function("() => document.querySelector('#toast').textContent==='更新设置已保存'")

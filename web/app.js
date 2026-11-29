@@ -241,11 +241,16 @@ async function applyImmediate(keys) {
   return search({filtersOverride:base});
 }
 function renderSources() {
-  $('source-list').innerHTML=state.sources.map(s=>{
+  const renderSource=s=>{
     const platform=!s.companies.length, paused=(settings.disabled_sources||[]).includes(s.id);
     const enabled=platform?(settings.platform_sources||[]).includes(s.id):!paused;
     return `<article class="source-row"><div class="source-info"><h3>${escapeHTML(s.name)}<span class="status ${s.status}">${s.adapter?statuses[s.status]:'待接入'}</span></h3><p class="muted">${s.login?'账号会话 · '+(s.session_saved?'已加密保存':'尚未登录'):'公开招聘官网 · 选择公司后自动关联'} · 已保存 ${s.count} 个职位</p><p class="muted">${escapeHTML(s.message||(!s.adapter?'该网站正在等待接入。':platform?'连接账号后，可补充所选公司的职位。':paused?'已暂停使用此官网。':'在发现职位中选择对应公司即可使用。'))}</p><a href="${safeLink(s.url)}" target="_blank" rel="noopener noreferrer">打开网站 ↗</a></div><div class="source-actions"><button class="outline" data-source="${s.id}" aria-pressed="${enabled}" ${s.adapter?'':'disabled'}>${!s.adapter?'待接入':platform?(enabled?'停用平台':'使用平台'):(paused?'恢复使用':'暂停网站')}</button>${s.login&&s.adapter?`<button class="outline" data-action="${s.status==='waiting_login'?'complete':'login'}" data-id="${s.id}">${s.status==='waiting_login'?'完成登录':s.session_saved?'重新登录':'连接账号'}</button>`:''}${s.session_saved||s.status==='waiting_login'?`<button class="outline" data-action="disconnect" data-id="${s.id}">断开连接</button>`:''}<button class="outline" data-action="refresh" data-id="${s.id}" ${!s.adapter||!settings.sources.includes(s.id)||['running','waiting_login','needs_login'].includes(s.status)?'disabled':''}>更新职位</button></div></article>`;
-  }).join('');renderTaskRuns();
+  };
+  const groups=[
+    {id:'login',title:'需要登录的平台',description:'首次使用请连接账号；登录状态会保存在本机，失效后可重新登录。',sources:state.sources.filter(s=>s.login)},
+    {id:'official',title:'官方招聘网站',description:'无需连接账号，选择意向公司后自动关联对应官网。',sources:state.sources.filter(s=>!s.login)},
+  ];
+  $('source-list').innerHTML=groups.filter(group=>group.sources.length).map(group=>`<section class="source-group" aria-labelledby="source-group-${group.id}"><div class="source-group-heading"><h2 id="source-group-${group.id}">${group.title}<span>${group.sources.length} 个网站</span></h2><p class="muted">${group.description}</p></div>${group.sources.map(renderSource).join('')}</section>`).join('');renderTaskRuns();
 }
 function renderSubscriptions() {
   $('subscription-list').innerHTML=state.subscriptions.length?state.subscriptions.map(s=>`<div class="activity-row"><div><strong>${escapeHTML(s.name)}</strong><p>创建于 ${date(s.created)} · 采集时检查新增职位</p></div><button class="text-button" data-delete-sub="${s.id}">删除订阅</button></div>`).join(''):'<div class="empty"><h3>把一组规则保存下来</h3><p>在“发现职位”中选择公司、地点、学历和经验，然后订阅这组条件。提醒从订阅创建之后开始。</p><button class="outline" data-view="search">设置求职条件</button></div>';
