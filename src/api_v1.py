@@ -78,6 +78,8 @@ class ExternalAPI:
         return self.validate(base)
 
     def get(self, path):
+        if path=='/api/v1/sources/boss/login/status':
+            return self.tasks.boss.login_status(),200
         if path=='/api/v1/locations':
             from .geography import LOCATION_GROUPS,PROVINCE_VALUES
             return {'groups':LOCATION_GROUPS,'province_values':PROVINCE_VALUES},200
@@ -129,6 +131,12 @@ class ExternalAPI:
         raise APIError(404, 'NOT_FOUND', '接口路径不存在')
 
     def post(self, path, body):
+        if path=='/api/v1/sources/boss/login/import':
+            if set(body)-{'source'}:raise APIError(400,'UNKNOWN_FIELDS','导入登录态不接收 Cookie 或文件路径')
+            config={**self.store.settings(),'_boss_import':True}
+            try:task=self.tasks.submit('boss',login=True,config=config)
+            except TaskConflict as exc:raise APIError(409,'SOURCE_BUSY',str(exc),{'task_id':exc.run_id}) from None
+            return {'task':task,'message':'正在验证 boss-cli 本机会话'},202
         if path=='/api/v1/search/refresh':
             request=dict(body)
             revalidate=request.pop('revalidate',False)
@@ -266,13 +274,15 @@ class ExternalAPI:
             if body:
                 raise APIError(400, 'UNKNOWN_FIELDS', '此操作请求体应为 {}')
             if complete:
+                if source_id=='boss':return {'status':'awaiting_scan_confirmation','login':self.tasks.boss.login_status()},202
                 self.tasks.confirm(source_id)
                 return {'status': 'verifying', 'source': source_id}, 202
             try:
                 task = self.tasks.submit(source_id, login=True)
             except TaskConflict as exc:
                 raise APIError(409, 'SOURCE_BUSY', str(exc), {'task_id':exc.run_id}) from None
-            return {**task, 'action_required': 'owner_login_in_browser'}, 202
+            return {**task, 'action_required': 'owner_scan_qr' if source_id=='boss' else 'owner_login_in_browser',
+                    **({'status_path':'/api/v1/sources/boss/login/status'} if source_id=='boss' else {})}, 202
         raise APIError(404, 'NOT_FOUND', '接口路径不存在')
 
 
@@ -308,6 +318,7 @@ def openapi():
     schemas['OnlineSearchRequest']={'type':'object','additionalProperties':False,'properties':{**search,'revalidate':{'type':'boolean','default':False,'description':'重新验证当前条件；仍遵守访问冷却'}}}
     operations.extend([('get','/locations','省份和城市选项及整省筛选值',None,200),('post','/search/refresh','先查询本地，再按渠道规模复用或更新快照、动态查询官网','OnlineSearchRequest',200)])
     operations.extend([('get', '/collections', '最近50个任务', None, 200), ('post', '/collections/{task_id}/cancel', '请求取消，保留已采集数据和会话', None, 202), ('post', '/collections/{task_id}/resume', '从持久化断点续跑，详情跳过已完成项', None, 202), ('get', '/search-plans', '列出保存的搜索方案', None, 200), ('post', '/search-plans', '保存可重放的搜索方案', 'PlanRequest', 201), ('post', '/search-plans/{plan_id}/update', '更新保存的搜索条件', 'PlanRequest', 200), ('post', '/search-plans/{plan_id}/delete', '删除保存的搜索', None, 200), ('post', '/jobs/{job_id}/state', '收藏、忽略、已读、投递状态和备注', 'JobStateRequest', 200)])
+    operations.extend([('get','/sources/boss/login/status','读取当前 BOSS 扫码阶段和临时二维码，不含 Cookie',None,200),('post','/sources/boss/login/import','验证并加密导入本机 boss-cli 登录态，不接收自定义路径',None,202)])
     schemas['HealthCheckRequest']={'type':'object','additionalProperties':False,'required':['sources'],'properties':{'sources':{'type':'array','minItems':1,'maxItems':len(SOURCES),'items':{'type':'string','enum':[s['id'] for s in SOURCES]}}}}
     operations.extend([('get','/sources/health','读取来源健康检查缓存，不发起外网访问',None,200),('post','/sources/health','批量提交来源健康检查','HealthCheckRequest',202),('get','/sources/{source_id}/health','读取单来源健康结果和最近10次历史',None,200),('post','/sources/{source_id}/health','异步验证现有适配器，不写入职位库',None,202)])
     for method,path,summary,schema,status in operations:

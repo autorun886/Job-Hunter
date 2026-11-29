@@ -33,17 +33,23 @@ class Tasks:
         self.health = SourceHealth(store,self)
         from .source_search import NativeSearch
         self.searches = NativeSearch(store,self)
+        from .boss import BossIntegration
+        self.boss = BossIntegration(store,self)
 
     def enabled(self, source, settings=None):
         settings = self.store.settings() if settings is None else settings
         return source["id"] in settings["sources"] and bool(settings["companies"]) and bool(source_company_scope(source,settings['companies']))
 
-    def scope(self, source, companies, keywords=None):
+    def scope(self, source, companies, keywords=None, filters=None):
         selected = set(companies)
         if source['companies']:
             selected &= set(source['companies'])
         terms = self.store.settings().get('collection_keywords', []) if keywords is None else keywords
-        return json.dumps({'companies': sorted(selected), 'keywords': sorted(terms) if source['id'] != 'deepseek' else []}, ensure_ascii=True)
+        scope={'companies': sorted(selected), 'keywords': sorted(terms) if source['id'] != 'deepseek' else []}
+        if source['id']=='boss':
+            from .boss import native_filters
+            scope.update(transport='boss-cli-0.3.6',native=native_filters(filters or {}))
+        return json.dumps(scope,ensure_ascii=True)
 
     def queue(self, sid, login=False):
         try:
@@ -64,7 +70,7 @@ class Tasks:
         effective = copy.deepcopy(self.store.settings() if config is None else config)
         if not login and not self.enabled(source, effective):
             return None
-        scope = self.scope(source, effective['companies'], effective['collection_keywords'])
+        scope = self.scope(source, effective['companies'], effective['collection_keywords'],effective)
         with self.lock:
             if sid in self.active:
                 existing = self.active[sid]
@@ -74,7 +80,7 @@ class Tasks:
             event = threading.Event()
             run = self.store.begin_run(sid, {**effective, 'login': login, 'workspace_managed': workspace_managed,'resume_from':resume_from})
             self.active[sid] = {"finish": event, "cancel": threading.Event(), 'run_id': run, 'scope': scope, 'login': login,'resume_from':resume_from,'disconnect':False}
-        self.store.set_source(sid, "waiting_login" if login else "running", "正在打开登录浏览器" if login else "正在采集")
+        self.store.set_source(sid, "waiting_login" if login else "running", ("正在准备 boss-cli 登录" if sid=='boss' else "正在打开登录浏览器") if login else "正在采集")
         threading.Thread(target=self.run, args=(source, login, run, effective, workspace_managed), daemon=True).start()
         return {'task_id': run, 'source': sid, 'reused': False}
 
@@ -111,12 +117,12 @@ class Tasks:
         sid = source["id"]
         run = self.store.begin_run(sid) if run is None else run
         config = self.store.settings() if config is None else config
-        original_scope=self.scope(source,config['companies'],config['collection_keywords'])
+        original_scope=self.scope(source,config['companies'],config['collection_keywords'],config)
         def enabled():
             if self.stop.is_set() or self.active[sid]['cancel'].is_set():
                 return False
             current=self.store.settings() if workspace_managed else config
-            return self.enabled(source,current) and self.scope(source,current['companies'],current['collection_keywords'])==original_scope
+            return self.enabled(source,current) and self.scope(source,current['companies'],current['collection_keywords'],current)==original_scope
         previous=self.active[sid].get('resume_from')
         checkpoint=self.store.checkpoint(previous) if previous else None
         checkpoint=checkpoint or {'job_ids':[],'new_ids':[],'listing_complete':False,'completed_details':[]}
@@ -169,6 +175,11 @@ class Tasks:
         browser = None
         slot_acquired = False
         try:
+            if sid=='boss':
+                def boss_enabled():
+                    return not self.stop.is_set() and not self.active[sid]['cancel'].is_set() and (login or enabled())
+                self.boss.run(login,run,config,boss_enabled,publish)
+                return
             if not login and source['login'] and not self.sessions.path(sid).exists():
                 raise AuthRequired('请先连接账号，再刷新该来源')
             while not self.browser_slots.acquire(timeout=.3):

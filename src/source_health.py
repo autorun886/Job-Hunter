@@ -130,6 +130,12 @@ class SourceHealth:
         try:
             while not self.tasks.browser_slots.acquire(timeout=1):enabled()
             acquired=True
+            if source['id']=='boss':
+                config={**self.store.settings(),'companies':companies,'query':'招聘','collection_keywords':['招聘'],'city':'','education':'','experience':'','recruitment_type':''}
+                rows=self.tasks.boss.collect(config,enabled,probe=True)
+                if not rows:return 'empty','EMPTY_RESULT','boss-cli 搜索接口正常返回，当前公司未匹配职位',0
+                rows=validate_sample(rows)
+                return 'healthy','LIST_CONTRACT_OK','已验证 boss-cli 搜索接口及职位字段，未读取全量列表',len(rows)
             from playwright.sync_api import sync_playwright
             with sync_playwright() as p:
                 browser=browser_launch(p,True)

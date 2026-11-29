@@ -347,6 +347,27 @@ def main():
                 assert page.locator('#source-list > .source-group').first.get_attribute('aria-labelledby')=='source-group-login'
                 assert page.locator('#source-group-login').bounding_box()['y'] < page.locator('#source-group-official').bounding_box()['y']
                 assert page.locator('[aria-labelledby="source-group-login"] [data-id="boss"]').count()>0
+                assert page.locator('[data-action="boss-import"]').count()==1
+                import base64
+                with tasks.lock:
+                    tasks.active['boss']={'login':True,'cancel':threading.Event(),'login_phase':'scan',
+                        'qr_image':'data:image/jpeg;base64,'+base64.b64encode((Path(__file__).parent/'fixtures'/'boss_login.jpg').read_bytes()).decode()}
+                store.set_source('boss','waiting_login','测试扫码流程')
+                page.reload()
+                page.get_by_role('heading',name='先设置意向公司',exact=True).wait_for()
+                page.locator('.nav[data-view="sources"]').click()
+                page.locator('.boss-qr').wait_for()
+                page.wait_for_function("() => document.querySelector('.boss-qr').naturalWidth>0")
+                assert page.locator('.boss-qr').get_attribute('src').startswith('data:image/jpeg;base64,')
+                assert page.locator('[data-action="boss-import"]').is_disabled()
+                assert page.locator('[data-action="complete"][data-id="boss"]').count()==0
+                page.screenshot(path=str(artifacts/'boss-login-desktop.png'),full_page=True)
+                with tasks.lock:tasks.active.pop('boss')
+                store.set_source('boss','idle','测试扫码结束')
+                page.reload()
+                page.get_by_role('heading',name='先设置意向公司',exact=True).wait_for()
+                page.locator('.nav[data-view="sources"]').click()
+                page.locator('[data-action="boss-import"]').wait_for()
                 original_probe=tasks.health.probe
                 revision_before_health=store.job_revision()
                 tasks.health.probe=lambda source,previous:('healthy','LIST_CONTRACT_OK','测试样本已验证',2)

@@ -21,7 +21,6 @@ REGISTRY = {
     'workday': collect_workday,
     'deepseek': collect_deepseek,
     'bytedance': collect_paged,
-    'boss': collect_paged,
     'feishu': collect_paged,
     'moka': collect_moka,
     'tencent': collect_tencent,

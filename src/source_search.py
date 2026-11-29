@@ -28,10 +28,14 @@ class NativeSearch:
                 source TEXT NOT NULL,scope TEXT NOT NULL,status TEXT NOT NULL,last_attempt TEXT NOT NULL,last_success TEXT,
                 PRIMARY KEY(source,scope))''')
 
-    def scope(self,source,companies,keyword):
+    def scope(self,source,companies,keyword,filters=None):
         # Official sites already return the employer's jobs; business-unit filters stay local.
         employers=sorted(companies) if not source['companies'] else [source.get('company') or source['companies'][0]]
-        return json.dumps({'companies':employers,'keyword':keyword.casefold()},sort_keys=True,ensure_ascii=True)
+        scope={'companies':employers,'keyword':keyword.casefold()}
+        if source['id']=='boss':
+            from .boss import native_filters
+            scope.update(transport='boss-cli-0.3.6',native=native_filters(filters or {}))
+        return json.dumps(scope,sort_keys=True,ensure_ascii=True)
 
     def record(self,source,config,status):
         if not native_search_supported(source):return
@@ -40,7 +44,7 @@ class NativeSearch:
         stamp=now()
         with self.store.connect() as db:
             for term in terms:
-                scope=self.scope(source,config['companies'],term)
+                scope=self.scope(source,config['companies'],term,config)
                 success=stamp if status=='success' else None
                 db.execute('''INSERT INTO source_search_cache(source,scope,status,last_attempt,last_success) VALUES (?,?,?,?,?)
                     ON CONFLICT(source,scope) DO UPDATE SET status=excluded.status,last_attempt=excluded.last_attempt,
@@ -69,19 +73,19 @@ class NativeSearch:
             if inventory:config['companies']=list(source['companies'])
             with self.tasks.lock:active=copy.copy(self.tasks.active.get(sid))
             if active:
-                key='reused' if active.get('scope')==self.tasks.scope(source,config['companies'],config['collection_keywords']) else 'cooldown'
+                key='reused' if active.get('scope')==self.tasks.scope(source,config['companies'],config['collection_keywords'],config) else 'cooldown'
                 result[key].append({'source':sid,'task_id':active['run_id'],'reason':'SOURCE_BUSY'});continue
             state=states[sid]
             if state['status'] in {'needs_login','waiting_login'} or (source['login'] and not self.tasks.sessions.path(sid).exists()):
                 result['skipped'].append({'source':sid,'reason':'AUTH_REQUIRED'});continue
-            scope=self.scope(source,filters['companies'],keyword)
+            scope=self.scope(source,filters['companies'],keyword,config)
             with self.store.connect() as db:row=db.execute('SELECT * FROM source_search_cache WHERE source=? AND scope=?',(sid,scope)).fetchone()
             ttl=filters.get('interval_minutes',360)*60
             if inventory:
                 snapshot=self.retrieval.state(sid)
                 if not revalidate and snapshot and snapshot['mode']=='snapshot' and age(snapshot['snapshot_at'])<ttl:
                     result['cached'].append(sid);continue
-            same_scope=state.get('scope_key')==self.tasks.scope(source,filters['companies'],[keyword])
+            same_scope=state.get('scope_key')==self.tasks.scope(source,filters['companies'],[keyword],config)
             if not inventory and not revalidate and ((row and row['status']=='success' and age(row['last_success'])<ttl) or (same_scope and age(state['last_success'])<ttl)):
                 result['cached'].append(sid);continue
             remaining=max((ERROR_BACKOFF if state['status']=='error' else MIN_INTERVAL)-age(state['last_attempt']),ERROR_BACKOFF-age(row['last_attempt']) if row and row['status']!='success' else 0)

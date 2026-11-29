@@ -45,7 +45,7 @@ SOURCES = [
     {"id": "tongyi", "name": "阿里通义官网", "url": "https://careers-tongyi.alibaba.com/off-campus/position-list", "companies": ["阿里巴巴", "阿里通义实验室"], "company": "阿里通义实验室", "adapter": "alibaba", "login": False},
     {"id": "aidc", "name": "阿里国际官网", "url": "https://aidc-jobs.alibaba.com/zh/off-campus/position-list", "companies": ["阿里巴巴", "阿里国际数字商业"], "company": "阿里国际数字商业", "adapter": "alibaba", "login": False},
     {"id": "baidu", "name": "百度官网（入口待确认）", "url": "https://talent.baidu.com/jobs/social", "companies": ["百度", "百度智能云", "百度文心"], "company": "百度", "adapter": None, "login": False},
-    {"id": "boss", "name": "BOSS直聘", "url": "https://www.zhipin.com/", "companies": [], "adapter": "boss", "login": True},
+    {"id": "boss", "name": "BOSS直聘", "url": "https://www.zhipin.com/", "companies": [], "adapter": "boss", "login": True, "transport":"boss-cli"},
     {"id": "liepin", "name": "猎聘", "url": "https://www.liepin.com/", "companies": [], "adapter": None, "login": True},
 ]
 

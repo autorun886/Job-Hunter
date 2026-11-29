@@ -50,7 +50,7 @@ class AdapterTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'未注册'):
             collect(page,{'id':'unknown','adapter':'unknown'},[],lambda:True)
         page.goto.assert_not_called()
-        self.assertTrue(all(s['adapter'] in REGISTRY for s in SOURCES if s['adapter']))
+        self.assertTrue(all(s['adapter'] in REGISTRY or s.get('transport')=='boss-cli' for s in SOURCES if s['adapter']))
         with self.assertRaisesRegex(ValueError,'所属公司'):
             collect(page,{'id':'new-company','adapter':'feishu'},[],lambda:True)
         page.goto.assert_not_called()

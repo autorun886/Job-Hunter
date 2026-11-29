@@ -19,6 +19,19 @@ from src.tasks import Tasks
 
 
 class ExternalAPITests(unittest.TestCase):
+    def test_boss_login_contract_uses_qr_and_import_without_raw_cookies(self):
+        with patch.object(self.tasks,'submit',return_value={'source':'boss','task_id':91,'reused':False}) as submit:
+            result=self.client.request('/sources/boss/login',{})
+            self.assertEqual(result['action_required'],'owner_scan_qr')
+            self.assertEqual(result['status_path'],'/api/v1/sources/boss/login/status')
+            self.client.request('/sources/boss/login/import',{})
+            self.assertTrue(submit.call_args.kwargs['config']['_boss_import'])
+        status=self.client.request('/sources/boss/login/status')
+        self.assertFalse(status['active'])
+        self.assertNotIn('cookies',status)
+        with self.assertRaises(JobHunterError):
+            self.client.request('/sources/boss/login/import',{'path':'C:/fixture.json'})
+
     def test_refresh_preserves_applied_filters_and_does_not_save_them(self):
         filters={'companies':['DeepSeek'],'sources':['deepseek'],'query':'Python','city':'广东省','education':'bachelor'}
         before=self.store.settings()
