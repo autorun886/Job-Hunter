@@ -39,7 +39,7 @@
         <div class="section-head"><h2 id="rules-title">职位筛选</h2><button id="reset-filters" class="text-button" type="button">重置筛选</button></div>
 <div class="direction-filters"><div class="preset-line" role="group" aria-label="岗位方向"><span>岗位方向</span><button class="text-button" id="preset-all">全部职位</button><button class="text-button" id="preset-engineering">软件研发</button><button class="text-button" id="preset-ai">AI / 大模型</button><button class="text-button" id="preset-product">产品与设计</button><button class="text-button" id="preset-security">逆向岗位</button></div>
         <label class="mode-label">逆向匹配范围<select id="match-scope" disabled><option value="all">全部相关匹配</option><option value="core">仅标题或技术要求</option></select></label><p id="preset-label" class="muted"></p></div>
-                <div class="filter-field-group"><h3>工作要求</h3><div class="job-filters"><label class="location-filter" for="city">工作地点<input form="search-form" id="city" list="city-options" placeholder="不限地点，例如北京、上海"></label><datalist id="city-options"><option value="北京"><option value="上海"><option value="深圳"><option value="杭州"><option value="广州"><option value="成都"><option value="武汉"><option value="南京"><option value="远程"></datalist>
+                <div class="filter-field-group"><h3>工作要求</h3><div class="job-filters"><div class="location-filter"><label for="city">工作地点</label><div class="location-input"><input form="search-form" id="city" list="city-options" placeholder="不限地点，可输入多个城市" aria-describedby="city-help"><button id="choose-city" class="outline" type="button" aria-haspopup="dialog">选择</button></div><datalist id="city-options"></datalist><span id="city-help" class="muted">多个地点用逗号分隔，满足任一即可</span></div>
         <label for="education">学历要求<select id="education"><option value="">全部学历</option><option value="any">不限学历</option><option value="associate_or_below">大专及以下</option><option value="bachelor">本科</option><option value="master">硕士</option><option value="doctor">博士</option><option value="unspecified">未注明学历</option></select></label>
         <label for="experience">经验要求<select id="experience"><option value="">全部经验</option><option value="any">经验不限</option><option value="entry">应届 / 实习</option><option value="junior">1–3年</option><option value="mid">3–5年</option><option value="senior">5–10年</option><option value="expert">10年以上</option><option value="unspecified">未注明经验</option></select></label>
         <label class="unspecified-option"><input id="include-unspecified" type="checkbox">保留未注明学历或经验的职位</label></div></div>
@@ -67,6 +67,13 @@
   <section id="subscriptions-view" hidden><h2>已保存的订阅</h2><div id="subscription-list"></div><div class="section-head"><h2>新职位提醒</h2><button id="mark-read" class="text-button">全部标为已读</button></div><div id="notification-list"></div></section>
   <footer>Job Hunter <span>·</span> 职位信息以原站为准 <span>·</span> <span id="storage-summary">本地存储</span><span>·</span><a href="/api-docs">外部 API</a></footer>
 </main>
+<dialog id="location-dialog" aria-labelledby="location-title">
+  <div class="dialog-top"><div><h2 id="location-title">选择工作地点</h2><p class="muted">支持多选，职位符合任一地点即可</p></div><button id="close-locations" class="outline" type="button" aria-label="关闭地点选择">关闭 ×</button></div>
+  <div class="location-tools"><label class="sr-only" for="location-search">搜索城市或省份</label><input id="location-search" type="search" placeholder="搜索城市或省份，例如：苏州、广东"><button id="clear-locations" class="text-button" type="button">不限地点</button></div>
+  <div id="location-selected" class="location-selected" aria-label="已选工作地点"></div>
+  <div class="location-browser"><nav id="location-regions" aria-label="地点分类"></nav><div id="location-cities" aria-label="可选城市"></div></div>
+  <div class="location-footer"><span id="location-count" class="muted" role="status"></span><button id="apply-locations" class="primary" type="button">应用地点</button></div>
+</dialog>
 <dialog id="job-dialog" aria-labelledby="detail-title">
   <div class="dialog-top"><div class="detail-navigation"><span id="detail-source" class="tag"></span><button id="detail-back" class="text-button" hidden>← 上一职位</button></div><button id="close-detail" class="outline" aria-label="关闭职位详情">关闭 ×</button></div>
   <div class="detail-layout">

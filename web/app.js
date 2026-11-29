@@ -14,12 +14,89 @@ const companyMedia=matchMedia('(max-width:650px)');
 companyMedia.addEventListener('change',()=>{if(state)renderCompanies();});
 const industryNames=['AI 与大模型','互联网大厂','电商与生活','游戏','内容与媒体','金融科技','云与企业服务','手机与硬件','汽车与机器人','教育与服务'];
 const noteDrafts=new Map();
+// City suggestions are local and optional; arbitrary location text remains supported.
+const locationGroups={
+  "北京":["北京"],
+  "天津":["天津"],
+  "上海":["上海"],
+  "重庆":["重庆"],
+  "河北":["石家庄","唐山","秦皇岛","邯郸","邢台","保定","张家口","承德","沧州","廊坊","衡水"],
+  "山西":["太原","大同","阳泉","长治","晋城","朔州","晋中","运城","忻州","临汾","吕梁"],
+  "内蒙古":["呼和浩特","包头","乌海","赤峰","通辽","鄂尔多斯","呼伦贝尔","巴彦淖尔","乌兰察布","兴安盟","锡林郭勒盟","阿拉善盟"],
+  "辽宁":["沈阳","大连","鞍山","抚顺","本溪","丹东","锦州","营口","阜新","辽阳","盘锦","铁岭","朝阳","葫芦岛"],
+  "吉林":["长春","吉林","四平","辽源","通化","白山","松原","白城","延边"],
+  "黑龙江":["哈尔滨","齐齐哈尔","鸡西","鹤岗","双鸭山","大庆","伊春","佳木斯","七台河","牡丹江","黑河","绥化","大兴安岭"],
+  "江苏":["南京","无锡","徐州","常州","苏州","南通","连云港","淮安","盐城","扬州","镇江","泰州","宿迁"],
+  "浙江":["杭州","宁波","温州","嘉兴","湖州","绍兴","金华","衢州","舟山","台州","丽水"],
+  "安徽":["合肥","芜湖","蚌埠","淮南","马鞍山","淮北","铜陵","安庆","黄山","滁州","阜阳","宿州","六安","亳州","池州","宣城"],
+  "福建":["福州","厦门","莆田","三明","泉州","漳州","南平","龙岩","宁德"],
+  "江西":["南昌","景德镇","萍乡","九江","新余","鹰潭","赣州","吉安","宜春","抚州","上饶"],
+  "山东":["济南","青岛","淄博","枣庄","东营","烟台","潍坊","济宁","泰安","威海","日照","临沂","德州","聊城","滨州","菏泽"],
+  "河南":["郑州","开封","洛阳","平顶山","安阳","鹤壁","新乡","焦作","濮阳","许昌","漯河","三门峡","南阳","商丘","信阳","周口","驻马店","济源"],
+  "湖北":["武汉","黄石","十堰","宜昌","襄阳","鄂州","荆门","孝感","荆州","黄冈","咸宁","随州","恩施","仙桃","潜江","天门","神农架"],
+  "湖南":["长沙","株洲","湘潭","衡阳","邵阳","岳阳","常德","张家界","益阳","郴州","永州","怀化","娄底","湘西"],
+  "广东":["广州","深圳","珠海","汕头","佛山","韶关","河源","梅州","惠州","汕尾","东莞","中山","江门","阳江","湛江","茂名","肇庆","清远","潮州","揭阳","云浮"],
+  "广西":["南宁","柳州","桂林","梧州","北海","防城港","钦州","贵港","玉林","百色","贺州","河池","来宾","崇左"],
+  "海南":["海口","三亚","三沙","儋州","五指山","琼海","文昌","万宁","东方","定安","屯昌","澄迈","临高","白沙","昌江","乐东","陵水","保亭","琼中"],
+  "四川":["成都","自贡","攀枝花","泸州","德阳","绵阳","广元","遂宁","内江","乐山","南充","眉山","宜宾","广安","达州","雅安","巴中","资阳","阿坝","甘孜","凉山"],
+  "贵州":["贵阳","六盘水","遵义","安顺","毕节","铜仁","黔西南","黔东南","黔南"],
+  "云南":["昆明","曲靖","玉溪","保山","昭通","丽江","普洱","临沧","楚雄","红河","文山","西双版纳","大理","德宏","怒江","迪庆"],
+  "西藏":["拉萨","日喀则","昌都","林芝","山南","那曲","阿里"],
+  "陕西":["西安","铜川","宝鸡","咸阳","渭南","延安","汉中","榆林","安康","商洛"],
+  "甘肃":["兰州","嘉峪关","金昌","白银","天水","武威","张掖","平凉","酒泉","庆阳","定西","陇南","临夏","甘南"],
+  "青海":["西宁","海东","海北","黄南","海南藏族自治州","果洛","玉树","海西"],
+  "宁夏":["银川","石嘴山","吴忠","固原","中卫"],
+  "新疆":["乌鲁木齐","克拉玛依","吐鲁番","哈密","昌吉","博尔塔拉","巴音郭楞","阿克苏","克孜勒苏","喀什","和田","伊犁","塔城","阿勒泰","石河子","阿拉尔","图木舒克","五家渠","北屯","铁门关","双河","可克达拉","昆玉","胡杨河","新星","白杨"],
+  "香港":["香港"],
+  "澳门":["澳门"],
+  "台湾":["台北","新北","桃园","台中","台南","高雄","基隆","新竹","嘉义","宜兰","苗栗","彰化","南投","云林","屏东","台东","花莲","澎湖","金门","连江"],
+  "海外与远程":["远程","新加坡","东京","大阪","首尔","伦敦","巴黎","柏林","都柏林","阿姆斯特丹","纽约","西雅图","旧金山","洛杉矶","波士顿","奥斯汀","多伦多","温哥华","悉尼","墨尔本","迪拜","班加罗尔","雅加达","吉隆坡","曼谷","胡志明市","河内","马尼拉","圣保罗","墨西哥城"],
+};
 const workflowLabels={new:'未处理',researching:'待研究',applied:'已投递',interviewing:'面试中',closed:'已结束'};
 
 function notify(message) {
   $('toast').textContent = message; $('toast').hidden = false;
   clearTimeout(notify.timer); notify.timer = setTimeout(() => $('toast').hidden = true, 4200);
 }
+const popularLocations=['北京','上海','深圳','广州','杭州','成都','武汉','南京','苏州','西安','长沙','重庆','天津','合肥','厦门','远程'];
+let locationRegion='常用城市',locationDraft=new Set();
+const splitLocations=value=>value.split(/[,，、;；\s]+/).map(s=>s.trim()).filter(Boolean);
+$('city-options').innerHTML=[...new Set([...popularLocations,...Object.values(locationGroups).flat()])].map(city=>`<option value="${escapeHTML(city)}"></option>`).join('');
+function renderLocations(){
+  const query=$('location-search').value.trim().toLocaleLowerCase();
+  $('location-regions').innerHTML=['常用城市',...Object.keys(locationGroups)].map(region=>`<button type="button" class="location-region" data-location-region="${escapeHTML(region)}" aria-pressed="${!query&&region===locationRegion}">${escapeHTML(region)}</button>`).join('');
+  const groups=query?Object.entries(locationGroups).map(([region,cities])=>[region,cities.filter(city=>(city+' '+region).toLocaleLowerCase().includes(query))]).filter(([,cities])=>cities.length):[[locationRegion,locationRegion==='常用城市'?popularLocations:locationGroups[locationRegion]]];
+  $('location-cities').innerHTML=groups.length?groups.map(([region,cities])=>`<section class="location-city-group"><h3>${escapeHTML(region)}</h3><div>${cities.map(city=>`<button type="button" class="location-option" data-location="${escapeHTML(city)}" aria-pressed="${locationDraft.has(city)}">${escapeHTML(city)}</button>`).join('')}</div></section>`).join(''):'<p class="muted">没有找到该地点，可关闭后在工作地点输入框直接填写。</p>';
+  $('location-selected').innerHTML=locationDraft.size?[...locationDraft].map(city=>`<button class="selected-company" type="button" data-location="${escapeHTML(city)}" aria-label="移除地点 ${escapeHTML(city)}">${escapeHTML(city)} <span aria-hidden="true">×</span></button>`).join(''):'<span class="muted">当前不限地点</span>';
+  $('location-count').textContent=locationDraft.size?`已选 ${locationDraft.size} 个地点`:'不限工作地点';
+}
+$('choose-city').onclick=()=>{
+  locationDraft=new Set(splitLocations($('city').value));locationRegion='常用城市';$('location-search').value='';
+  renderLocations();$('location-dialog').showModal();$('location-search').focus();
+};
+$('close-locations').onclick=()=>$('location-dialog').close();
+$('location-search').oninput=renderLocations;
+$('clear-locations').onclick=()=>{locationDraft.clear();renderLocations();};
+$('location-dialog').addEventListener('click',event=>{
+  const region=event.target.closest('[data-location-region]');
+  if(region){locationRegion=region.dataset.locationRegion;$('location-search').value='';renderLocations();$('location-cities').scrollTop=0;[...$('location-regions').children].find(button=>button.dataset.locationRegion===locationRegion)?.focus();return;}
+  const button=event.target.closest('[data-location]');
+  if(!button)return;
+  const city=button.dataset.location;
+  if(locationDraft.has(city))locationDraft.delete(city);else locationDraft.add(city);
+  // Update selection without replacing the focused city button.
+  $('location-dialog').querySelectorAll('[data-location]').forEach(el=>{if(el.hasAttribute('aria-pressed'))el.setAttribute('aria-pressed',String(locationDraft.has(el.dataset.location)));});
+  const focusSelected=button.closest('#location-selected');
+  const selection=$('location-selected');
+  selection.innerHTML=locationDraft.size?[...locationDraft].map(value=>`<button class="selected-company" type="button" data-location="${escapeHTML(value)}" aria-label="移除地点 ${escapeHTML(value)}">${escapeHTML(value)} <span aria-hidden="true">×</span></button>`).join(''):'<span class="muted">当前不限地点</span>';
+  $('location-count').textContent=locationDraft.size?`已选 ${locationDraft.size} 个地点`:'不限工作地点';
+  if(focusSelected)(selection.querySelector('button')||$('clear-locations')).focus();
+});
+$('apply-locations').onclick=async()=>{
+  const value=[...locationDraft].join('、');
+  if(value.length>500)return notify('地点选择过多，请减少后再应用');
+  $('city').value=value;$('location-dialog').close();await applyImmediate(['city']);
+};
 function showError(message) { $('error').textContent = message; $('error').hidden = !message; }
 async function api(path, body, signal) {
   if(body===undefined && pendingGets.has(path))return pendingGets.get(path);

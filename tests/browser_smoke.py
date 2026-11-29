@@ -49,6 +49,33 @@ def main():
                 assert page.locator('#preview-rules').count()==0
                 assert page.get_by_role('button',name='搜索职位',exact=True).count()==1
                 assert page.locator('#save-options').evaluate('(el)=>!el.closest(".filters-panel")')
+                assert page.locator('#city-options option').count()>350
+                page.locator('#choose-city').click()
+                page.locator('#location-search').fill('广东')
+                assert page.locator('#location-cities [data-location="深圳"]').count()==1
+                page.locator('#location-search').fill('杭州')
+                page.locator('#location-cities [data-location="杭州"]').click()
+                page.locator('#location-search').fill('北京')
+                page.locator('#location-cities [data-location="北京"]').click()
+                assert page.locator('#location-count').inner_text()=='已选 2 个地点'
+                page.screenshot(path=str(artifacts/'location-desktop.png'))
+                page.set_viewport_size({'width':390,'height':844})
+                assert page.locator('#location-dialog').evaluate('(el)=>el.scrollWidth<=el.clientWidth+1')
+                page.screenshot(path=str(artifacts/'location-mobile.png'))
+                page.set_viewport_size({'width':1440,'height':1080})
+                page.locator('#apply-locations').click()
+                page.wait_for_function("() => !document.querySelector('#search-submit').disabled")
+                assert page.locator('#city').input_value()=='杭州、北京'
+                assert page.locator('.job-row').count()==2
+                page.locator('#choose-city').click()
+                page.locator('#clear-locations').click()
+                page.locator('#close-locations').click()
+                assert page.locator('#city').input_value()=='杭州、北京'
+                page.locator('#choose-city').click()
+                page.locator('#clear-locations').click()
+                page.locator('#apply-locations').click()
+                page.wait_for_function("() => !document.querySelector('#search-submit').disabled")
+                assert page.locator('#city').input_value()==''
                 page.locator('#city').fill('杭州')
                 page.locator('#city').press('Enter')
                 page.wait_for_function("() => document.querySelectorAll('.job-row').length===1 && !document.querySelector('#search-submit').disabled")
