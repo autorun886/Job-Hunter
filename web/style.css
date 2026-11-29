@@ -495,10 +495,24 @@ html:has(#job-dialog[open]) { overflow:hidden; }
 .company-source-status { font-size:12px; }
 .company-selection-actions { display:flex; gap:14px; }
 .company-selection-actions .text-button { font-size:12px; }
-.filters-panel { padding:20px 22px 16px; width:100%; min-width:0; display:block; }
-.filters-panel>.section-head { margin-bottom:18px; }
+.filters-panel { padding:20px 22px 16px; width:100%; min-width:0; display:grid; grid-template-columns:minmax(0,3fr) minmax(0,2fr); gap:20px 28px; }
+.filters-panel>.section-head,.direction-filters,.filters-panel>.filter-status,.filters-panel>.filter-bottom { grid-column:1/-1; }
+.filters-panel>.section-head { margin-bottom:0; }
 .filters-panel>.section-head h2 { margin:0; }
-.filters-panel .job-filters { grid-template-columns:repeat(5,minmax(0,1fr)); gap:12px; margin-bottom:16px; }
+.filter-field-group { min-width:0; }
+.filter-field-group h3 { font-size:12px; color:var(--muted); font-weight:500; margin:0 0 12px; }
+.filters-panel .job-filters { grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin-bottom:0; }
+.recruitment-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.recruitment-fields label { display:grid; font-size:13px; gap:7px; }
+.recruitment-fields select { min-width:0; width:100%; min-height:42px; font-size:14px; }
+.direction-filters { padding-bottom:16px; border-bottom:1px solid var(--line); }
+.direction-filters .preset-line { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:0; }
+.direction-filters .mode-label { justify-content:flex-start; margin:12px 0 0; font-size:13px; }
+.direction-filters #preset-label { margin-top:8px; }
+.advanced-summary-hint { margin-left:12px; font-size:12px; color:var(--muted); font-weight:400; }
+#search-view>.company-picker { margin-bottom:0; }
+#search-view>.save-options { margin-bottom:0; padding:12px 20px; }
+.result-filter-label { font-weight:600; color:var(--ink); }
 .filters-panel .job-filters label { font-size:13px; gap:7px; }
 .filters-panel .job-filters input:not([type=checkbox]),.filters-panel .job-filters select { min-height:42px; font-size:14px; background:var(--bg); }
 .filters-panel .job-filters>.unspecified-option { grid-column:1/-1; font-size:12px; color:var(--muted); align-items:center; gap:8px; }
@@ -552,6 +566,8 @@ html:has(#job-dialog[open]) { overflow:hidden; }
 .coverage-details { overflow-wrap:anywhere; }
 .result-utility .coverage summary { font-size:12px; }
 @media(max-width:1000px) {
+  .filters-panel { grid-template-columns:minmax(0,1fr); gap:18px; }
+  .recruitment-fields { max-width:520px; }
   .filters-panel .job-filters { grid-template-columns:repeat(3,minmax(0,1fr)); }
   .filters-panel .job-filters>.location-filter { grid-column:auto; }
 }
@@ -570,12 +586,14 @@ html:has(#job-dialog[open]) { overflow:hidden; }
   .company-picker-footer { align-items:flex-start; flex-direction:column; }
   .filters-panel .job-filters { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .filters-panel .job-filters>.location-filter { grid-column:1/-1; }
+  .advanced-summary-hint { display:block; margin:6px 0 0 16px; }
   .filters-panel .preset-line { gap:8px; }
   .filters-panel .preset-line>span { width:100%; }
   .filters-panel .preset-line .text-button { font-size:12px; }
   .filter-actions { justify-content:space-between; gap:10px; }
   .filter-manual-hint { max-width:none; line-height:1.6; }
   .save-options-body { grid-template-columns:1fr; gap:22px; }
+  .save-options-body #saved-plan,.save-options-body #plan-name { flex:1 0 100%; width:100%; min-width:0; }
   .filters-panel #rules { grid-template-columns:minmax(0,1fr); }
   .filter-bottom { align-items:flex-start; }
   .filter-bottom .filter-actions { flex:1 1 100%; justify-content:space-between; }
