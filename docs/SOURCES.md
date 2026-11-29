@@ -1,11 +1,17 @@
 # 来源接入与扩展指南
 
-当前有 50 个官方职位来源，另有 BOSS 采集适配器、待接入的猎聘和百度入口。公司目录与来源独立：目录中的其他公司仍需增加适配器。原计划的后续重点包括拼多多、宇树等独立招聘系统，以及百度入口问题的确认。
+当前有 56 个官方职位来源，另有 BOSS 采集适配器、待接入的猎聘和百度入口。公司目录与来源独立：目录中的其他公司仍需增加适配器。原计划的后续重点包括拼多多、宇树等独立招聘系统，以及百度入口问题的确认。
 
 ## 已注册来源
 
 | ID | 来源 | 适配器 | 公司范围 |
 | --- | --- | --- | --- |
+| `apple` | [苹果中国内地](https://jobs.apple.com/zh-cn/search?location=china-CHNC) | apple | 苹果，使用中国内地筛选及结构化国家字段 |
+| `hp` | [惠普中国区](https://hp.wd5.myworkdayjobs.com/ExternalCareerSite) | workday | 惠普，解析官网的 China 国家筛选项 |
+| `marvell` | [迈威尔中国区](https://marvell.wd1.myworkdayjobs.com/MarvellCareers) | workday | 迈威尔，结合国家字段识别只写城市的地点 |
+| `huawei` | [华为社招](https://career.huawei.com/cn/social-recruitment-job-list) | huawei | 华为 / 按职位证据筛选华为云、智能汽车业务 |
+| `huawei-campus` | [华为应届生](https://career.huawei.com/cn/campus-recruitment-job-list?recruitmentType=FRESH_GRADUATE) | huawei | 应届生入口，展开具体岗位意向 |
+| `huawei-intern` | [华为实习](https://career.huawei.com/cn/campus-recruitment-job-list?recruitmentType=INTERN) | huawei | 实习入口，展开具体岗位意向 |
 | `lenovo` | [联想中国区](https://jobs.lenovo.com/en_US/careers/SearchJobs/China) | lenovo | 联想，按工作地点筛选中国区 |
 | `google` | [谷歌中国区](https://www.google.com/about/careers/applications/jobs/results/?location=China) | google | 谷歌，包括原站列出的 YouTube、Google Cloud 职位 |
 | `nvidia` | [英伟达中国区](https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite) | workday | 英伟达，动态解析官网 China 国家筛选项 |
@@ -61,6 +67,16 @@
 | `liepin` | [猎聘](https://www.liepin.com/) | 待接入 | 所选公司 |
 
 ## 采集能力与限制
+
+苹果使用 `location=china-CHNC` 和官方 `search` 关键词参数，从页面的 React Router 服务端状态读取职位；只做 JSON 解码，不执行页面脚本。逐条检查 `iso-country-CHN` 国家字段，忽略海外地点。每词最多 10 页（每页 20 条），默认补前 40 条详情，指定关键词时最多 100 条；完整详情缓存有效期内复用，详情暂不可用时保留摘要并明确标记。
+
+华为使用新招聘官网的公开职位接口，运行时从正常页面读取接口配置，浏览器内发起请求，不落盘运行时认证头。社招使用 `SR`，应届生和实习使用 `CR` 加官方招聘类型。每词最多 10 页、每页 20 个岗位入口。校招、实习占位描述会通过公开岗位意向接口展开，使用“广告 ID + 意向 ID”去重；方向数可能多于入口数。每个方向分别保留职责、要求、部门和中国区地点，原站链接指向所属招聘广告。未知招聘批次不推断为秋招。
+
+Workday 适配器同时支持英伟达的 `locationHierarchy1`、惠普的 `Location_Country`、迈威尔的 `Country` 等官网国家分类键，动态解析 China ID。地点只写城市时，必须有详情中的 China 国家证据才保留；多地点结果逐项核对，不以“中国业务”等职位描述作为地点证据。
+
+2026-11-29 本轮通过产品外部 API 实测：苹果以 `security` 为官网搜索词返回 140 条中国内地职位，按最多 100 条详情预算补齐 92 条；其余保留列表摘要，不伪装成完整详情。华为以“安全”为搜索词，社招 20 条、应届生 85 个具体方向、实习 53 个具体方向，均有完整职责与要求；惠普、迈威尔默认中国区列表分别为 12 条、7 条，均补齐详情。本次共观察到 317 条结果，属于当次有界采集样本，职位数量会随原站更新变化。
+
+随后通过产品 API 补测苹果 `reverse` 搜索，返回 8 条、完整详情 8 条，其中 4 条为此前未收录的职位，本轮四家公司的本地结果合计增加至 321 条。官网关键词命中不等于岗位方向判断，例如 reverse logistics 也可能命中；需要逆向技术岗位时继续使用本地逆向筛选方案排除物流等同名结果。
 
 国际公司来源固定采集中国区：谷歌使用官方 `location=China`，联想通过官方 `China` 搜索入口读取后逐条核对工作地点，英伟达从 Workday 返回的国家分类中解析 China 筛选 ID，并读取详情核对全部地点。岗位名称或描述提到 China 不构成中国区地点证据。多地点岗位仅保留明确的中国区地点。英文城市名保留原文并补充常见中文城市名；这不是职位正文翻译。
 

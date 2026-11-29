@@ -12,9 +12,12 @@ COMPANY_ALIASES.update({'mihoyo':'米哈游','ctrip':'携程','trip.com':'携程
 COMPANY_ALIASES['papergames']='叠纸游戏'
 COMPANY_ALIASES.update({'sunborn':'散爆网络','shiyue':'诗悦网络','mobvoi':'出门问问'})
 COMPANY_ALIASES.update({'lenovo':'联想','google':'谷歌','nvidia':'英伟达'})
+COMPANY_ALIASES.update({'apple':'苹果','huawei':'华为','hp':'惠普','marvell':'迈威尔'})
 SOURCE_ALIASES = {name.casefold():s['id'] for s in SOURCES for name in [s['id'],s['name'],s['name'].replace(' ','')]}
 SOURCE_ALIASES['字节官网']='bytedance'
 BUSINESS_UNITS = {
+    '华为云':('华为',r'华为云|云计算BU|Huawei\s*Cloud'),
+    '华为智能汽车解决方案':('华为',r'智能汽车解决方案|智能驾驶解决方案|智能座舱|Huawei\s*Automotive'),
     '小米汽车':('小米',r'小米汽车|汽车部|整车|智能驾驶|自动驾驶|智能座舱'),
     '字节Seed':('字节跳动',r'\bSeed\b|字节\s*Seed|豆包大模型团队'),
     '抖音电商':('字节跳动',r'抖音电商'),

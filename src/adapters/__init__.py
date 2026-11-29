@@ -10,8 +10,12 @@ from .enterprise import collect as collect_enterprise
 from .kuaishou import collect as collect_kuaishou
 from .mihoyo import collect as collect_mihoyo
 from .international import collect as collect_international, collect_workday
+from .apple import collect as collect_apple
+from .huawei import collect as collect_huawei
 
 REGISTRY = {
+    'apple': collect_apple,
+    'huawei': collect_huawei,
     'lenovo': collect_international,
     'google': collect_international,
     'workday': collect_workday,

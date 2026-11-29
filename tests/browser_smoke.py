@@ -81,7 +81,7 @@ def main():
                 page.wait_for_function("() => document.querySelectorAll('.job-row').length===1 && !document.querySelector('#search-submit').disabled")
                 page.locator('#reset-filters').click()
                 page.wait_for_function("() => document.querySelectorAll('.job-row').length===2 && !document.querySelector('#search-submit').disabled")
-                assert page.locator('#query').bounding_box()['y'] < 450
+                assert page.locator('#query').bounding_box()['y'] < 450, page.locator('#query').bounding_box()
                 assert page.locator('#rules textarea').count() == 0
                 assert store.settings()['source_mode']=='auto'
                 assert page.locator('#source-toggles').count()==0
@@ -269,6 +269,7 @@ def main():
                 assert page.locator('#detail-workflow').input_value()=='applied'
                 page.get_by_role('button',name='恢复显示',exact=True).click()
                 page.locator('#show-ignored').uncheck()
+                page.wait_for_function("() => !document.querySelector('#search-submit').disabled && document.querySelectorAll('.job-row').length===1")
                 page.locator('#save-options').evaluate('(el)=>el.open=true')
                 page.locator('#plan-name').fill('测试Python方案')
                 before_save_requests=len(search_requests)

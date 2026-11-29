@@ -8,10 +8,10 @@ GROUPS = [
     ("内容社区与媒体", "字节跳动|快手|小红书|哔哩哔哩|微博|知乎|虎牙|斗鱼|爱奇艺|优酷|芒果超媒|腾讯音乐|喜马拉雅|荔枝"),
     ("金融科技", "蚂蚁集团|京东科技|腾讯金融科技|度小满|陆金所|东方财富|同花顺|富途|老虎证券|随行付|连连数字|拉卡拉"),
     ("云计算与企业软件", "阿里云|腾讯云|百度智能云|华为云|火山引擎|金山云|天翼云|移动云|UCloud|金蝶|用友网络|明源云|泛微网络|北森|奇安信|安恒信息|深信服|启明星辰|绿盟科技|亚信科技"),
-    ("手机与智能硬件", "华为|荣耀|小米|OPPO|vivo|联想|中兴通讯|传音控股|大疆创新|安克创新|绿联科技|韶音|科大讯飞|海康威视|大华股份|立讯精密|歌尔股份|京东方"),
+    ("手机与智能硬件", "华为|荣耀|小米|OPPO|vivo|联想|苹果|惠普|中兴通讯|传音控股|大疆创新|安克创新|绿联科技|韶音|科大讯飞|海康威视|大华股份|立讯精密|歌尔股份|京东方"),
     ("汽车与机器人", "华为智能汽车解决方案|比亚迪|理想汽车|蔚来汽车|小鹏汽车|小米汽车|零跑汽车|极氪|吉利汽车|长城汽车|上汽集团|宁德时代|地平线机器人|Momenta|文远知行|小马智行|速腾聚创|优必选|宇树科技|智元机器人|云深处科技|傅利叶智能"),
     ("教育招聘与生活服务", "猿辅导|作业帮|好未来|网易有道|掌门教育|BOSS直聘|猎聘|58同城|贝壳找房|链家|安居客|货拉拉|满帮集团|哈啰|曹操出行|同程旅行|去哪儿|途家"),
-    ("国际公司（中国区）", "联想|谷歌|英伟达"),
+    ("国际公司（中国区）", "联想|谷歌|英伟达|苹果|惠普|迈威尔"),
 ]
 COMPANIES = sorted({c for _, names in GROUPS for c in names.split("|")})
 SOURCES = [
@@ -51,6 +51,12 @@ SOURCES = [
 
 DEFAULTS = {"companies": ["DeepSeek", "字节跳动"], "sources": ["deepseek", "bytedance"], "query": "", "city": "", "rules": [], "mode": "all", "interval_minutes": 360, "auto_refresh": True, "collection_keywords": [],'preset':'','match_categories':[],'exclude_ignored':True,'only_new':False,'since':'','workflow_status':'','query_mode':'smart','sort':'relevance'}
 SOURCES.extend([
+    {'id':'apple','name':'苹果 Apple 中国内地官网','url':'https://jobs.apple.com/zh-cn/search?location=china-CHNC','companies':['苹果'],'company':'苹果','adapter':'apple','login':False,'region':'China'},
+    {'id':'hp','name':'惠普 HP 中国区官网','url':'https://hp.wd5.myworkdayjobs.com/ExternalCareerSite','api_root':'https://hp.wd5.myworkdayjobs.com/wday/cxs/hp/ExternalCareerSite','companies':['惠普'],'company':'惠普','adapter':'workday','login':False,'region':'China'},
+    {'id':'marvell','name':'迈威尔 Marvell 中国区官网','url':'https://marvell.wd1.myworkdayjobs.com/MarvellCareers','api_root':'https://marvell.wd1.myworkdayjobs.com/wday/cxs/marvell/MarvellCareers','companies':['迈威尔'],'company':'迈威尔','adapter':'workday','login':False,'region':'China'},
+    {'id':'huawei','name':'华为中国区社招官网','url':'https://career.huawei.com/cn/social-recruitment-job-list','companies':['华为','华为云','华为智能汽车解决方案'],'company':'华为','adapter':'huawei','login':False,'region':'China','recruitment_type':'social','huawei_job_type':'SR'},
+    {'id':'huawei-campus','name':'华为中国区应届生官网','url':'https://career.huawei.com/cn/campus-recruitment-job-list?recruitmentType=FRESH_GRADUATE','companies':['华为','华为云','华为智能汽车解决方案'],'company':'华为','adapter':'huawei','login':False,'region':'China','recruitment_type':'campus','huawei_job_type':'CR','huawei_recruitment_type':'FRESH_GRADUATE'},
+    {'id':'huawei-intern','name':'华为中国区实习官网','url':'https://career.huawei.com/cn/campus-recruitment-job-list?recruitmentType=INTERN','companies':['华为','华为云','华为智能汽车解决方案'],'company':'华为','adapter':'huawei','login':False,'region':'China','recruitment_type':'intern','huawei_job_type':'CR','huawei_recruitment_type':'INTERN'},
     {'id':'lenovo','name':'联想 Lenovo 中国区官网','url':'https://jobs.lenovo.com/en_US/careers/SearchJobs/China','companies':['联想'],'company':'联想','adapter':'lenovo','login':False,'region':'China'},
     {'id':'google','name':'谷歌 Google 中国区官网','url':'https://www.google.com/about/careers/applications/jobs/results/?location=China','companies':['谷歌'],'company':'谷歌','adapter':'google','login':False,'region':'China'},
     {'id':'nvidia','name':'英伟达 NVIDIA 中国区官网','url':'https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite','api_root':'https://nvidia.wd5.myworkdayjobs.com/wday/cxs/nvidia/NVIDIAExternalCareerSite','companies':['英伟达'],'company':'英伟达','adapter':'workday','login':False,'region':'China'},

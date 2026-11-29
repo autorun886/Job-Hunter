@@ -142,9 +142,9 @@ def collect_workday(page,source,companies,check_enabled,keywords=(),progress=Non
         enabled();initial=request_json(page,root+'/jobs',body={'appliedFacets':{},'limit':20,'offset':0,'searchText':''})
         def country_facet(facets):
             for facet in facets:
-                if facet.get('facetParameter')=='locationHierarchy1':
+                if facet.get('facetParameter'):
                     for value in facet.get('values',[]):
-                        if value.get('descriptor')=='China':return {'locationHierarchy1':[value['id']]}
+                        if value.get('descriptor')=='China':return {facet['facetParameter']:[value['id']]}
                 nested=country_facet([v for v in facet.get('values',[]) if 'facetParameter' in v])
                 if nested:return nested
         facets=country_facet(initial.get('facets',[]))
@@ -163,8 +163,13 @@ def collect_workday(page,source,companies,check_enabled,keywords=(),progress=Non
                     # Details supply all locations for cards labelled "Multiple Locations".
                     info=request_json(page,root+path).get('jobPostingInfo',{})
                     if info.get('jobReqId')!=identity:raise RuntimeError('Workday 职位详情标识不一致')
-                    locations=[info.get('location',''),*[v.get('descriptor','') if isinstance(v,dict) else str(v) for v in info.get('additionalLocations') or []]]
-                    locations=[v for v in locations if china_location(v)]
+                    primary=info.get('location','')
+                    country=info.get('country') or (info.get('jobRequisitionLocation') or {}).get('country') or {}
+                    primary_china=country.get('descriptor')=='China' or country.get('alpha2Code')=='CN'
+                    locations=[primary] if china_location(primary) or (primary_china and primary and not re.fullmatch(r'\d+ Locations|Multiple Locations',primary,re.I)) else []
+                    for value in info.get('additionalLocations') or []:
+                        label=value.get('descriptor','') if isinstance(value,dict) else str(value)
+                        if china_location(label):locations.append(label)
                     if not locations:continue
                     text=plain(info.get('jobDescription'))
                     job={'external_id':identity,'company':source['company'],'title':plain(info.get('title')),
