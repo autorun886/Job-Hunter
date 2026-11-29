@@ -357,7 +357,6 @@ h3, .subscribe-block h3 { font-size: 16px; }
   .rules-panel>#preset-label { order: 4; margin: 0 0 8px; }
   .rules-panel>#rules { order: 5; }
   .rules-panel>#add-rule { order: 6; margin: 6px 0 14px; }
-  .rules-panel>#preview-rules { order: 7; }
   .rules-panel>.subscribe-block { order: 8; }
 }
 @media (min-width: 1001px) {
@@ -384,6 +383,8 @@ h3, .subscribe-block h3 { font-size: 16px; }
 .source-intro,.company-source-status { color:var(--muted); line-height:1.7; }
 .search-actions { display:flex; flex-wrap:wrap; align-items:center; gap:12px; font-size:13px; }
 .search-actions p { margin:0; }
+#search-form { position:sticky; top:10px; z-index:5; padding:12px 16px; background:var(--bg); border:1px solid var(--line); border-radius:12px; }
+#search-form .search-actions { margin-bottom:0; }
 .source-info>a { font-size:13px; }
 @media(max-width:1000px) {
   .workbench { display:flex; flex-direction:column; }
@@ -397,9 +398,10 @@ h3, .subscribe-block h3 { font-size: 16px; }
 #job-dialog { width:min(1280px,calc(100vw - 64px)); height:min(920px,calc(100dvh - 64px)); max-height:none; max-width:none; padding:0; overflow:hidden; background:var(--bg); }
 #job-dialog[open] { display:flex; flex-direction:column; }
 body:has(#job-dialog[open]) { overflow:hidden; }
+html:has(#job-dialog[open]) { overflow:hidden; }
 #job-dialog .dialog-top { flex-shrink:0; margin:0; padding:16px 28px; border-bottom:1px solid var(--line); background:var(--surface); }
 .detail-navigation { display:flex; align-items:center; flex-wrap:wrap; gap:16px; }
-.detail-layout { display:grid; grid-template-columns:minmax(0,1fr) 340px; overflow:auto; flex:1; align-items:start; overscroll-behavior:contain; }
+.detail-layout { display:grid; grid-template-columns:minmax(0,1fr) 340px; overflow:auto; flex:1; min-height:0; align-items:start; overscroll-behavior:contain; scrollbar-gutter:stable; }
 .detail-main { min-width:0; padding:30px 36px; }
 #detail-title { font-size:26px; line-height:1.45; margin:0 0 14px; overflow-wrap:anywhere; }
 #detail-meta { font-size:14px; line-height:1.8; margin:0; }
@@ -413,7 +415,7 @@ body:has(#job-dialog[open]) { overflow:hidden; }
 .detail-matching { margin-top:24px; border-top:1px solid var(--line); padding-top:20px; font-size:13px; }
 .detail-matching summary { cursor:pointer; }
 #detail-time { font-size:12px; line-height:1.8; }
-.similar-panel { position:sticky; top:0; min-width:0; padding:26px 24px; background:var(--surface); border-left:1px solid var(--line); max-height:100%; overflow:auto; }
+.similar-panel { position:static; min-width:0; padding:26px 24px; background:var(--surface); border-left:1px solid var(--line); max-height:none; overflow:visible; }
 .similar-heading { display:flex; align-items:center; justify-content:space-between; }
 #job-dialog .similar-heading h3 { margin:0; font-size:18px; }
 #similar-count { font-size:12px; color:var(--muted); }
@@ -512,7 +514,8 @@ body:has(#job-dialog[open]) { overflow:hidden; }
 .filter-actions { display:flex; align-items:center; justify-content:flex-end; gap:16px; margin-top:14px; }
 .filter-manual-hint { font-size:12px; color:var(--muted); }
 .filter-actions .primary { min-width:112px; }
-.save-options { margin-top:16px; padding-top:14px; border-top:1px solid var(--line); font-size:13px; }
+.save-options { margin:0 0 24px; padding:16px 20px; border:1px solid var(--line); border-radius:12px; background:var(--bg); font-size:13px; }
+.save-options-intro { grid-column:1/-1; margin:0; }
 .save-options>summary { cursor:pointer; width:fit-content; color:var(--muted); }
 .save-options-body { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:24px; padding:16px 0 4px; }
 .save-options-body .plan-bar { display:flex; flex-wrap:wrap; align-content:flex-start; gap:10px; margin:0; padding:0; border:0; }
@@ -568,7 +571,7 @@ body:has(#job-dialog[open]) { overflow:hidden; }
   .filters-panel .preset-line>span { width:100%; }
   .filters-panel .preset-line .text-button { font-size:12px; }
   .filter-actions { justify-content:space-between; gap:10px; }
-  .filter-manual-hint { max-width:55%; line-height:1.6; }
+  .filter-manual-hint { max-width:none; line-height:1.6; }
   .save-options-body { grid-template-columns:1fr; gap:22px; }
   .filters-panel #rules { grid-template-columns:minmax(0,1fr); }
   .filter-bottom { align-items:flex-start; }

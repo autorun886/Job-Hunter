@@ -52,8 +52,8 @@ function currentFilters() {
   syncSources();
   return {...settings,query:$('query').value.trim(),city:$('city').value.trim(),recruitment_type:$('recruitment-type').value,recruitment_season:$('recruitment-season').value,education:$('education').value,experience:$('experience').value,include_unspecified:$('include-unspecified').checked,rules:readRules(),mode:$('rule-mode').value,collection_keywords:$('collection-keywords').value.split(/[,，\n]/).map(s=>s.trim()).filter(Boolean),favorite:false,preset:activePreset,match_categories:activePreset==='reverse'&&$('match-scope').value==='core'?['direct_title','technical_description']:[],only_new:$('only-new').checked,exclude_ignored:!$('show-ignored').checked,workflow_status:$('workflow-filter').value,sort:$('sort').value,active_plan_id:selectedPlanId};
 }
-function portableFilters() {
-  const all=currentFilters(), keys=['companies','sources','source_mode','disabled_sources','platform_sources','education','experience','include_unspecified','recruitment_type','recruitment_season','query','city','rules','mode','favorite','preset','match_categories','only_new','exclude_ignored','workflow_status','sort','query_mode','since','collection_keywords'];
+function portableFilters(all=currentFilters()) {
+  const keys=['companies','sources','source_mode','disabled_sources','platform_sources','education','experience','include_unspecified','recruitment_type','recruitment_season','query','city','rules','mode','favorite','preset','match_categories','only_new','exclude_ignored','workflow_status','sort','query_mode','since','collection_keywords'];
   const filters=Object.fromEntries(keys.filter(k=>all[k]!==undefined).map(k=>[k,all[k]]));
   delete filters.favorite;
   if(filters.preset)delete filters.rules;else{delete filters.preset;delete filters.match_categories;}
@@ -149,7 +149,7 @@ try{setScopeCollapsed(localStorage.getItem('job-hunter-scope-collapsed')==='true
 function addRule(rule={field:'title',kind:'include',pattern:'',ignore_case:true,multiline:false}) {
   if ($('rules').children.length >= 20) return notify('最多添加20条规则');
   const row = document.createElement('div'); row.className = 'rule';
-  row.innerHTML = `<div class="rule-head"><select data-kind aria-label="条件方式"><option value="include">包含任一词</option><option value="exclude">排除这些词</option></select><select data-field aria-label="查找位置">${Object.entries(labels).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select><button class="rule-remove" aria-label="删除条件">×</button></div><input data-terms aria-label="条件关键词" placeholder="输入关键词，多个词用逗号分隔"><p class="template-condition" hidden>方案内置条件；输入关键词可替换</p>`;
+  row.innerHTML = `<div class="rule-head"><select data-kind aria-label="条件方式"><option value="include">包含任一词</option><option value="exclude">排除这些词</option></select><select data-field aria-label="查找位置">${Object.entries(labels).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select><button class="rule-remove" aria-label="删除条件">×</button></div><input form="search-form" data-terms aria-label="条件关键词" placeholder="输入关键词，多个词用逗号分隔"><p class="template-condition" hidden>方案内置条件；输入关键词可替换</p>`;
   row.querySelector('[data-kind]').value=rule.kind; row.querySelector('[data-field]').value=rule.field;
   row.dataset.pattern=rule.pattern;
   row.dataset.ignoreCase=String(rule.ignore_case!==false);row.dataset.multiline=String(!!rule.multiline);
@@ -218,8 +218,9 @@ async function search({save=true,filtersOverride=null}={}) {
   const sequence=++searchSequence;
   searchController?.abort();
   const controller=searchController=new AbortController();
-  showError(''); $('preview-rules').disabled=true;
+  showError('');
   $('search-submit').disabled=true;$('search-submit').textContent='搜索中…';
+  $('save-plan').disabled=true;$('update-plan').disabled=true;$('subscribe').disabled=true;
   $('results').setAttribute('aria-busy','true');
   try {
     const filters=filtersOverride||currentFilters();
@@ -230,7 +231,7 @@ async function search({save=true,filtersOverride=null}={}) {
     result=next;lastAppliedFilters=structuredClone(filters);if(view==='search')discoveryApplied=structuredClone(filters);visibleLimit=50;renderResults();updateFilterStatus();updateTemplateState();
     if(next.queued.length){notify('已显示本地结果，正在后台更新过期来源'); await loadState();}
   } catch(error){if(sequence===searchSequence && error.name!=='AbortError') showError(error.message);}
-  finally{if(sequence===searchSequence){$('preview-rules').disabled=false;$('search-submit').disabled=false;$('search-submit').textContent='搜索职位';$('results').setAttribute('aria-busy','false');}}
+  finally{if(sequence===searchSequence){$('search-submit').disabled=false;$('search-submit').textContent='搜索职位';$('save-plan').disabled=false;$('update-plan').disabled=!selectedPlanId;$('subscribe').disabled=false;$('results').setAttribute('aria-busy','false');}}
 }
 async function applyImmediate(keys) {
   const current=currentFilters();
@@ -254,9 +255,10 @@ function renderSubscriptions() {
 function renderPlans() {
   const plans=state.plans||[];
   if(selectedPlanId&&!plans.some(p=>p.id===selectedPlanId))selectedPlanId=0;
-  $('saved-plan').innerHTML='<option value="">当前条件</option>'+plans.map(p=>`<option value="${p.id}">${escapeHTML(p.name)}</option>`).join('');
+  $('saved-plan').innerHTML='<option value="">当前搜索（未套用方案）</option>'+plans.map(p=>`<option value="${p.id}">${escapeHTML(p.name)}</option>`).join('');
   $('saved-plan').value=selectedPlanId||'';
   $('update-plan').disabled=!selectedPlanId;$('delete-plan').disabled=!selectedPlanId;
+  if(selectedPlanId&&!$('plan-name').value)$('plan-name').value=plans.find(p=>p.id===selectedPlanId).name;
 }
 function renderTaskRuns() {
   $('run-list').innerHTML=state.runs.length?state.runs.map(r=>`<div class="activity-row"><div><strong>${escapeHTML(sourceName(r.source))}</strong><p>${escapeHTML(r.message||'任务执行中')} · 已读取 ${r.count||0} 条</p></div><div class="task-controls"><span class="muted">${date(r.started)}</span>${!r.ended?`<button class="text-button" data-task-action="cancel" data-task-id="${r.id}">取消采集</button>`:['stopped','interrupted','error'].includes(r.status)&&!r.request?.login?`<button class="text-button" data-task-action="resume" data-task-id="${r.id}">继续任务</button>`:''}</div></div>`).join(''):'<div class="empty"><p>还没有采集任务。</p></div>';
@@ -297,7 +299,7 @@ async function changeView(next) {
   $('refresh').hidden=!['search','sources'].includes(view);
   const favorite=view==='favorites';
   $('search-view').classList.toggle('favorites-mode',favorite);
-  for(const selector of ['.plan-bar','.scope','.collection-options','#search-form','.daily-filters','.result-utility','.rules-panel','#active-filters','#coverage','#show-rejected','#sort'])document.querySelector(selector).hidden=favorite;
+  for(const selector of ['#save-options','.plan-bar','.scope','.collection-options','#search-form','.daily-filters','.result-utility','.rules-panel','#active-filters','#coverage','#show-rejected','#sort'])document.querySelector(selector).hidden=favorite;
   $('favorites-form').hidden=!favorite;
   $('results-title').firstChild.textContent=favorite?'已收藏职位 ':'职位结果 ';
   rejected=false;$('show-rejected').setAttribute('aria-pressed','false');$('show-rejected').textContent='查看被排除职位';
@@ -385,7 +387,7 @@ $('clear-companies').onclick=async()=>{settings.companies=[];settings.source_mod
 $('search-form').onsubmit=event=>{event.preventDefault();search();};
 $('favorites-form').onsubmit=event=>{event.preventDefault();search({save:false});};
 $('favorites-sort').onchange=()=>search({save:false});
-$('preview-rules').onclick=()=>search();$('add-rule').onclick=()=>{useCustomRules();addRule();$('rules').lastElementChild?.querySelector('[data-terms]').focus();updateFilterStatus();};
+$('add-rule').onclick=()=>{useCustomRules();addRule();$('rules').lastElementChild?.querySelector('[data-terms]').focus();updateFilterStatus();};
 $('preset-security').onclick=async()=>{
   activePreset='reverse';syncPresetUI();
   $('rules').replaceChildren();(state.reverse_rules||[]).forEach(addRule);
@@ -430,13 +432,24 @@ $('collect-search').onclick=async()=>{
   finally{setCollectionSubmitting(false);}
 };
 $('save-schedule').onclick=async()=>{try{settings.auto_refresh=$('auto-refresh').checked;settings.interval_minutes=Number($('interval').value);await saveSettings();notify('更新设置已保存');}catch(e){showError(e.message);}};
-$('subscribe').onclick=async()=>{try{const filters=portableFilters();const plan=(state.plans||[]).find(p=>p.id===selectedPlanId);const linked=plan&&Object.keys({...plan.filters,...filters}).filter(k=>k!=='favorite').every(k=>JSON.stringify(plan.filters[k])===JSON.stringify(filters[k]));await api('subscriptions',{name:$('subscription-name').value,filters,...(linked?{plan_id:selectedPlanId}:{})});$('subscription-name').value='';await loadState();notify(linked?'已订阅所选方案；更新方案后订阅同步生效':'已按当前筛选保存订阅，将提醒后续发现的新职位');}catch(e){showError(e.message);}};
+$('subscribe').onclick=async()=>{if($('search-submit').disabled||hasPendingFilters())return notify('请先搜索，确认当前结果后再订阅');try{const filters=portableFilters(lastAppliedFilters||currentFilters());const plan=(state.plans||[]).find(p=>p.id===selectedPlanId);const linked=plan&&Object.keys({...plan.filters,...filters}).filter(k=>k!=='favorite').every(k=>JSON.stringify(plan.filters[k])===JSON.stringify(filters[k]));await api('subscriptions',{name:$('subscription-name').value,filters,...(linked?{plan_id:selectedPlanId}:{})});$('subscription-name').value='';await loadState();notify(linked?'已订阅所选方案；更新方案后订阅同步生效':'已按当前筛选保存订阅，将提醒后续发现的新职位');}catch(e){showError(e.message);}};
 $('mark-read').onclick=async()=>{try{await api('notifications/read',{});await loadState();}catch(e){showError(e.message);}};
 $('saved-plan').onchange=async()=>{
   try{const plan=state.plans.find(p=>p.id===Number($('saved-plan').value));if(plan)applyPlan(plan);else{selectedPlanId=0;renderPlans();}await search();}catch(e){showError(e.message);}
 };
 async function savePlan(update=false) {
-  try{const path=update?'search-plans/'+selectedPlanId+'/update':'search-plans';const saved=await api(path,{name:$('plan-name').value,filters:portableFilters()});selectedPlanId=saved.plan.id;await loadState();renderPlans();await search();notify(update?'条件已更新，关联订阅同步生效':'求职条件已保存');}catch(e){showError(e.message);}
+  if($('search-submit').disabled||hasPendingFilters())return notify('请先搜索，确认当前结果后再保存方案');
+  $('save-plan').disabled=true;$('update-plan').disabled=true;
+  try{
+    const path=update?'search-plans/'+selectedPlanId+'/update':'search-plans';
+    const applied=structuredClone(lastAppliedFilters||currentFilters());
+    const saved=await api(path,{name:$('plan-name').value,filters:portableFilters(applied)});
+    selectedPlanId=saved.plan.id;
+    await saveSettings({...applied,active_plan_id:selectedPlanId});
+    if(lastAppliedFilters)lastAppliedFilters.active_plan_id=selectedPlanId;
+    if(discoveryApplied)discoveryApplied.active_plan_id=selectedPlanId;
+    await loadState();renderPlans();notify(update?'方案已更新，关联订阅同步生效':'当前搜索已保存为方案，下次可直接使用');
+  }catch(e){showError(e.message);}finally{$('save-plan').disabled=false;renderPlans();}
 }
 $('save-plan').onclick=()=>savePlan();$('update-plan').onclick=()=>savePlan(true);
 $('delete-plan').onclick=async()=>{try{await api('search-plans/'+selectedPlanId+'/delete',{});selectedPlanId=0;await loadState();renderPlans();await saveSettings();notify('方案已删除；已有订阅保留原筛选条件');}catch(e){showError(e.message);}};
@@ -453,12 +466,15 @@ $('reset-filters').onclick=async()=>{
 function useCustomRules(){activePreset='';$('match-scope').value='all';syncPresetUI();}
 $('rules').addEventListener('input',()=>{useCustomRules();updateFilterStatus();});$('rules').addEventListener('change',()=>{useCustomRules();updateFilterStatus();});
 for(const id of ['query','city','rule-mode'])$(id).addEventListener('input',updateFilterStatus);
-function updateFilterStatus(){
-  if(!lastAppliedFilters||view!=='search'){$('filter-status').hidden=true;return;}
+function hasPendingFilters(){
+  if(!lastAppliedFilters||view!=='search')return false;
   const current=currentFilters();
-  const pending=['query','city','education','experience','include_unspecified','recruitment_type','recruitment_season','rules','mode'].some(key=>JSON.stringify(current[key])!==JSON.stringify(lastAppliedFilters[key]));
+  return ['query','city','education','experience','include_unspecified','recruitment_type','recruitment_season','rules','mode'].some(key=>JSON.stringify(current[key])!==JSON.stringify(lastAppliedFilters[key]));
+}
+function updateFilterStatus(){
+  const pending=hasPendingFilters();
   $('filter-status').hidden=!pending;
-  $('filter-status').textContent='有条件尚未应用，点击“搜索职位”或“应用筛选”更新结果';
+  $('filter-status').textContent='有修改尚未搜索，点击“搜索职位”或按 Ctrl / ⌘ + Enter 更新结果';
 }
 function cacheNoteDraft(){
   if(!detailJob)return;
@@ -472,7 +488,7 @@ $('detail-note').addEventListener('input',cacheNoteDraft);
 $('detail-workflow').addEventListener('change',cacheNoteDraft);
 $('job-dialog').addEventListener('cancel',cacheNoteDraft);
 window.addEventListener('beforeunload',event=>{if(noteDrafts.size){event.preventDefault();event.returnValue='';}});
-$('rules').addEventListener('keydown',event=>{if((event.ctrlKey||event.metaKey)&&event.key==='Enter'){event.preventDefault();search();}});
+document.addEventListener('keydown',event=>{if((event.ctrlKey||event.metaKey)&&event.key==='Enter'&&event.target.closest('#search-form,.filters-panel')){event.preventDefault();search();}});
 $('save-job-state').onclick=async()=>{
   if(!detailJob)return;
   try{const saved=await api('jobs/'+detailJob.id+'/state',{workflow_status:$('detail-workflow').value,note:$('detail-note').value});detailJob={...detailJob,...saved.job};noteDrafts.delete(String(detailJob.id));$('note-draft-status').hidden=true;notify('处理记录已保存');if(lastAppliedFilters)await search({save:false,filtersOverride:lastAppliedFilters});}catch(e){showError(e.message);}
