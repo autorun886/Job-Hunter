@@ -3,6 +3,7 @@ import json
 import re
 import subprocess
 import sys
+from itertools import islice
 from pathlib import Path
 
 FIELDS = {"all", "title", "description", "company", "department", "location"}
@@ -40,14 +41,23 @@ def worker(payload):
             return {"error": f"正则语法错误：{exc}"}
     accepted, rejected = [], []
     for job in payload["jobs"]:
-        includes, exclusions, evidence = [], [], []
-        for rule, regex in compiled:
+        includes, exclusions, evidence, keyword_matches = [], [], [], []
+        for index,(rule, regex) in enumerate(compiled):
             text = "\n".join(str(job.get(f, "")) for f in sorted(FIELDS - {"all"})) if rule["field"] == "all" else str(job.get(rule["field"], ""))
             match = regex.search(text)
             (includes if rule["kind"] == "include" else exclusions).append(bool(match))
             evidence.append({"field": rule["field"], "kind": rule["kind"], "pattern": rule["pattern"], "matched": bool(match), "snippet": text[max(0, match.start()-30):match.end()+50][:200] if match else ""})
+            if rule['kind']=='include' and rule['field'] in {'all','title','description'}:
+                for field in ['title','description'] if rule['field']=='all' else [rule['field']]:
+                    field_text=str(job.get(field,'') or '')
+                    found={}
+                    for hit in islice(regex.finditer(field_text),32):
+                        if hit.end()==hit.start():continue
+                        term=hit.group()[:120]
+                        found.setdefault(term.casefold(),{'field':field,'text':term,'rule_index':index,'exact':hit.start()==0 and hit.end()==len(field_text)})
+                    keyword_matches.extend(found.values())
         ok = (not includes or (all(includes) if payload["mode"] == "all" else any(includes))) and not any(exclusions)
-        job = {**job, "evidence": evidence}
+        job = {**job, "evidence": evidence, 'keyword_matches':keyword_matches}
         (accepted if ok else rejected).append(job)
     return {"jobs": accepted, "rejected": rejected, "total": len(payload["jobs"])}
 

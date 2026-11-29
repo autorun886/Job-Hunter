@@ -188,6 +188,7 @@ function renderResults() {
   if ((view==='favorites'?$('favorites-sort'):$('sort')).value==='company') jobs=[...jobs].sort((a,b)=>a.company.localeCompare(b.company,'zh-CN'));
   $('result-count').textContent=jobs.length;
   $('result-summary').textContent = `${rejected?'被排除':'匹配'} ${jobs.length} 个职位${result.rejected.length+(result.category_excluded_count||0)?` · 已排除 ${result.rejected.length+(result.category_excluded_count||0)} 个`:''}`;
+  if(!rejected&&lastAppliedFilters?.sort==='relevance')$('result-summary').textContent+=' · 关键词优先排序';
   $('query-hint').textContent=result.query_hint||'';
   if (view!=='favorites'&&(!settings.companies.length || !settings.sources.length)) {
     $('results').innerHTML=settings.companies.length?'<div class="empty"><h3>这组公司暂时没有可用网站</h3><p>可以换一家已接入的公司，或连接招聘平台补充职位。已暂停的网站也可在账号页恢复。</p><button class="outline" data-view="sources">查看网站与账号</button></div>':'<div class="empty"><h3>先设置意向公司</h3><p>点击“调整意向公司”，按行业分类选择，官网会自动关联。</p><button class="outline" id="choose-companies">选择公司</button></div>'; return;
@@ -320,6 +321,7 @@ async function openDetail(id,{recommended=false}={}) {
   $('detail-description').textContent=job.description||'此来源尚未采集到完整职位描述。描述字段的包含规则会将此职位排除；请前往原站查看完整要求。';
   $('detail-evidence').innerHTML=job.evidence.length?job.evidence.map(e=>`<div class="evidence"><strong>${e.kind==='exclude'?'排除':'包含'} · ${escapeHTML(labels[e.field])} · ${e.matched?'已命中':'未命中'}</strong>${e.snippet?`<p>${escapeHTML(e.snippet)}</p>`:''}</div>`).join(''):`<p class="muted">${previous?'当前条件未使用关键词规则。':'此岗位未应用发现页筛选条件。'}</p>`;
   $('detail-time').textContent=`首次发现 ${date(job.first_seen)} · 最近采集 ${date(job.last_seen)}`;
+  if(job.relevance)$('detail-evidence').insertAdjacentHTML('afterbegin',`<div class="evidence"><strong>相关度排序依据</strong><p>${escapeHTML(job.relevance.reason)}${job.relevance.matched_keywords.length?' · '+escapeHTML(job.relevance.matched_keywords.join('、')):''}</p><p>先比较搜索词命中位置与包含词覆盖；同级再比较岗位匹配类别、详情完整度、新鲜度和发现时间。</p></div>`);
   $('detail-link').href=safeLink(job.url);if(!$('job-dialog').open)$('job-dialog').showModal();
   $('detail-back').hidden=!detailHistory.length;
   document.querySelector('.detail-layout').scrollTop=0;

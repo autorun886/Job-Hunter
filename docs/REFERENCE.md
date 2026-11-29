@@ -131,7 +131,21 @@ python client.py task 6 --wait 0
 
 搜索默认每页50条，最多200条，默认不返回完整描述。支持 `offset`、`include_description`、`include_rejected`。翻页时检查 `revision`，变化后应从第一页重查。
 
-逆向方案会按匹配强度排序，返回 `match_category`、`match_score`、`match_reason` 和 `match_snippet`。类别分别为标题直接命中 `direct_title`、职责或要求提及技术上下文 `technical_description`、仅列为加分项或行内“优先”条件 `bonus_skill`、相关安全方向 `related_security`、只有泛化逆向表述 `contextual_mention`。例如“逆向优秀Agent产品”附近没有二进制或客户端技术证据时归为泛化提及。可传 `match_categories: ["direct_title", "technical_description"]` 排除仅加分或弱相关岗位。`category_counts` 返回各类数量，`category_excluded_count` 与正则排除数量分别统计；这是一组可解释规则，并非岗位真实性或适配度保证。
+逆向方案返回 `match_category`、`match_score`、`match_reason` 和 `match_snippet`，匹配强度作为关键词同级的次级排序依据。类别分别为标题直接命中 `direct_title`、职责或要求提及技术上下文 `technical_description`、仅列为加分项或行内“优先”条件 `bonus_skill`、相关安全方向 `related_security`、只有泛化逆向表述 `contextual_mention`。例如“逆向优秀Agent产品”附近没有二进制或客户端技术证据时归为泛化提及。可传 `match_categories: ["direct_title", "technical_description"]` 排除仅加分或弱相关岗位。`category_counts` 返回各类数量，`category_excluded_count` 与正则排除数量分别统计；这是一组可解释规则，并非岗位真实性或适配度保证。
+
+### 关键词优先的相关度排序
+
+`sort: relevance` 在筛选完成后、分页之前，对全部匹配结果按以下优先级逐项比较：
+
+1. 搜索框文字：标题完整一致、标题完整关键词、标题片段、正文、公司或部门。英文词边界区分 Java 与 JavaScript；筛选仍采用现有查询方式。
+2. 包含条件：标题优先于正文，同级比较标题及全文中的不同命中词覆盖，最多计 8 个。重复堆词不增加覆盖数量；排除条件不加分，公司、部门和地点规则仅用于约束范围。
+3. 逆向方案匹配类别、完整详情、近期观察状态、首次发现时间，最后用公司、标题和记录 ID 稳定排序。
+
+没有搜索框文字时，标题 / 正文的包含条件成为首要依据；智能“逆向岗”转换为方案后，使用方案实际命中的关键词。用户正则仍在最多运行 3 秒的独立进程中执行，排序进程只消费有界命中证据。`sort: recent/company` 继续分别按发现时间、公司排序。
+
+相关度结果中的 `relevance` 提供关键词层级、原因、命中词、覆盖数量及次级依据，层级是优先顺序而非适配百分比。最终顺序以 `jobs` 数组为准，`match_score` 仅代表逆向类别强度。网页结果摘要标注关键词优先，详情的“筛选依据”可查看当前排序说明。排序在缓存计算阶段完成，翻页共享同一顺序。
+
+本地产品 API 对比使用同一数据版本：搜索“安全”共 840 条，前 20 条标题命中从 4 条提高到 20 条；Python 共 918 条、智能“逆向岗”共 159 条，三组命中总数均保持一致。69 项单元测试及浏览器回归通过。
 
 ```powershell
 python client.py search --preset reverse --companies 字节跳动 --sources bytedance --match-categories direct_title technical_description

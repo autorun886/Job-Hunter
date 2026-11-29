@@ -19,6 +19,23 @@ from src.tasks import Tasks
 
 
 class ExternalAPITests(unittest.TestCase):
+    def test_keyword_ranking_precedes_pagination_and_preserves_recent_sort(self):
+        self.store.ingest('deepseek',[
+            {'external_id':'rank-title','company':'DeepSeek','title':'Python工程师','description':'开发','url':'https://example.test/rank-title'},
+            {'external_id':'rank-body','company':'DeepSeek','title':'新发布研发岗','description':'Python开发','url':'https://example.test/rank-body'},
+        ])
+        with self.store.connect() as db:
+            db.execute("UPDATE jobs SET first_seen='2020-01-01T00:00:00+00:00' WHERE external_id='rank-title'")
+            db.execute("UPDATE jobs SET first_seen='2030-01-01T00:00:00+00:00' WHERE external_id='rank-body'")
+        scope={'companies':['DeepSeek'],'sources':['deepseek'],'query':'Python','limit':1}
+        first=self.client.search(**scope)
+        self.assertEqual(first['jobs'][0]['external_id'],'rank-title')
+        self.assertEqual(first['jobs'][0]['relevance']['keyword_tier'],4)
+        second=self.client.search(**scope,offset=1)
+        self.assertEqual(second['jobs'][0]['external_id'],'rank-body')
+        self.assertTrue(second['cache_hit'])
+        self.assertEqual(self.client.search(**scope,sort='recent')['jobs'][0]['external_id'],'rank-body')
+
     def test_recruitment_filters_plans_and_subscriptions(self):
         self.store.ingest('deepseek',[
             {'external_id':'campus','company':'DeepSeek','title':'算法工程师','recruitment_type':'campus','recruitment_label':'2027秋季校园招聘','url':'https://example.test/campus'},

@@ -48,4 +48,5 @@ POST /api/v1/sources/boss/login/complete    请求核验登录状态，正文 {}
 <h2>独立客户端</h2><pre>python client.py plan --preset reverse --companies ByteDance --sources 字节跳动官网 BOSS直聘
 python client.py search --preset reverse --companies 字节跳动 --sources bytedance --collect --retry-failed --keywords 逆向 --wait 30
 python client.py task 6 --wait 0</pre><p>客户端只通过产品API读写；本机默认从加密凭证文件读取令牌，也可使用环境变量配置。结果数量、筛选依据、来源覆盖与采集失败会分别返回，零条结果不等于官网无岗位。退出码0：完成，2：来源失败，3：客户端错误，4：任务未结束。</p>
+<h2>相关度排序</h2><p><code>sort: relevance</code> 先比较搜索词在标题完整一致、标题关键词、标题片段、正文和公司 / 部门中的命中，再比较包含条件的关键词覆盖。同级依次比较逆向匹配类别、详情完整度、近期观察状态和首次发现时间。不同词计覆盖，重复词和排除条件不加分；无搜索词时优先使用标题 / 正文包含条件。排序在全量匹配结果上完成后再分页。结果的 <code>relevance</code> 字段返回原因和依据，不表示个人适配百分比。recent 和 company 保持各自排序。</p>
 <h2>分页与字段</h2><p>搜索支持 <code>limit</code>（1–200）、<code>offset</code>、<code>include_description</code> 和 <code>include_rejected</code>。默认返回简短列表，完整描述通过职位详情读取。返回的 <code>revision</code> 变化表示本地职位数据已更新；翻页期间版本变化时，请从第一页重查。</p></main></body></html>

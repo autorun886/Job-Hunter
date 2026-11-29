@@ -5,6 +5,7 @@ import time
 from collections import OrderedDict
 from concurrent.futures import Future
 from .matching import CATEGORIES, classify_reverse
+from .relevance import rank_jobs
 
 
 class ResultCache:
@@ -77,8 +78,8 @@ class SearchCache:
                 jobs.sort(key=lambda j:(j['company'],j['title']))
             elif sort=='recent':
                 jobs.sort(key=lambda j:(j['first_seen'],j['title']),reverse=True)
-            elif filters.get('preset')=='reverse':
-                jobs.sort(key=lambda j:-j['match_score'])
+            else:
+                jobs=rank_jobs(jobs,filters)
             return {**result,'jobs':jobs,'category_counts':counts,'rule_match_count':len(accepted),'category_excluded_count':len(excluded),'category_excluded':excluded,'query_hint':filters.get('query_hint','')}
         value, hit = self.cache.get(key, compute)
         return {**value, 'revision': revision, 'cache_hit': hit}
