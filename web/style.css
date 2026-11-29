@@ -11,8 +11,6 @@
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 
 /* Workspace visual system: quiet surfaces, clear controls, amber selection. */
-.public-workspace-link{text-decoration:none;color:var(--ink)}
-@media(max-width:850px){.sidebar nav{flex-wrap:wrap}}
 :root {
   --bg: oklch(1 0 0);
   --surface: oklch(.975 .002 260);

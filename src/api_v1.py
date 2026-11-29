@@ -12,7 +12,6 @@ from .search_config import SEARCH_FIELDS, portable_filters
 from .storage import now
 from .requirements import enrich
 from .recommendations import Recommendations
-from .public_sector import PublicSector, SOURCES as PUBLIC_SOURCES
 
 
 class APIError(Exception):
@@ -32,8 +31,6 @@ class ExternalAPI:
         self.store, self.tasks, self.searches, self.validate = store, tasks, searches, validate
         self.runtime=process_runtime()
         self.recommendations=Recommendations(store)
-        if not hasattr(store,'public_sector'):store.public_sector=PublicSector(store.directory,tasks.browser_slots)
-        self.public_sector=store.public_sector
 
     def filters(self, body, collection=False):
         body=dict(body)
@@ -82,12 +79,6 @@ class ExternalAPI:
         return self.validate(base)
 
     def get(self, path):
-        if path=='/api/v1/public-sector':return self.public_sector.state(),200
-        match=re.fullmatch(r'/api/v1/public-sector/records/([a-f0-9]{24})',path)
-        if match:
-            row=next((r for r in self.public_sector.records() if r['id']==match[1]),None)
-            if not row:raise APIError(404,'NOT_FOUND','公告或岗位不存在')
-            return {'record':row},200
         if path=='/api/v1/search-plans':
             return {'plans':self.store.plans()},200
         if path=='/api/v1/subscriptions':
@@ -131,13 +122,6 @@ class ExternalAPI:
         raise APIError(404, 'NOT_FOUND', '接口路径不存在')
 
     def post(self, path, body):
-        if path=='/api/v1/public-sector/search':return self.public_sector.search(body),200
-        if path=='/api/v1/public-sector/settings':return {'settings':self.public_sector.save_settings(body)},200
-        if path=='/api/v1/public-sector/collections':
-            if set(body)-{'sources'}:raise ValueError('公告采集参数无效')
-            return self.public_sector.submit(body.get('sources',self.public_sector.settings()['sources'])),202
-        match=re.fullmatch(r'/api/v1/public-sector/records/([a-f0-9]{24})/state',path)
-        if match:return self.public_sector.update_record(match[1],body),200
         if path=='/api/v1/search-plans':
             if set(body)-{'name','filters'}:
                 raise APIError(400,'UNKNOWN_FIELDS','方案参数无效')
@@ -324,27 +308,10 @@ def openapi():
     schemas['NotificationReadRequest']={'type':'object','additionalProperties':False,'properties':{'ids':{'type':'array','maxItems':100,'items':{'type':'integer'}}}}
     job_properties.update({'ignored':{'type':'integer','enum':[0,1]},'workflow_status':{'type':'string'},'note':{'type':'string'},'seen_at':{'type':['string','null']},'description_kind':{'type':'string','enum':['listing','full','legacy']},'detail_fetched_at':{'type':['string','null']},'observation_state':{'type':'string','enum':['recently_observed','stale']},'company_memberships':{'type':'array','items':{'type':'string'}}})
     paths = {}
-    schemas['PublicSearchRequest']={'type':'object','additionalProperties':False,'properties':{
-        **{k:{'type':'string','maxLength':500} for k in ['query','city','education','regex','exclude_regex']},
-        'sources':{'type':'array','items':{'type':'string','enum':[s['id'] for s in PUBLIC_SOURCES]}},
-        'sector':{'type':'string','enum':['','state_owned','central','local','institution']},
-        'recruitment_type':{'type':'string','enum':['','social','campus','intern','unspecified']},
-        'status':{'type':'string','enum':['','open','closing','unknown','closed','upcoming']},
-        'sort':{'type':'string','enum':['recent','deadline']},
-        **{k:{'type':'boolean'} for k in ['include_notices','include_unspecified','favorite']},
-        'limit':{'type':'integer','minimum':1,'maximum':200},'offset':{'type':'integer','minimum':0}}}
-    schemas['PublicSourcesRequest']={'type':'object','additionalProperties':False,'properties':{'sources':schemas['PublicSearchRequest']['properties']['sources']}}
-    schemas['PublicRecordStateRequest']={'type':'object','additionalProperties':False,'properties':{'favorite':{'type':'boolean'},'note':{'type':'string','maxLength':5000}}}
     operations = [('get','/health','健康状态',None,200),('get','/catalog','公司目录与筛选方案',None,200),('get','/sources','渠道与认证状态',None,200),('post','/search','搜索本地职位，不隐式采集','SearchRequest',200),('post','/collections','按请求范围异步采集，不修改网页设置','CollectionRequest',202),('get','/collections/{task_id}','查询持久化任务状态',None,200),('get','/jobs/{job_id}','读取完整职位',None,200),('post','/sources/{source_id}/login','账号持有人在浏览器中登录',None,202),('post','/sources/{source_id}/login/complete','提交登录完成核验',None,202)]
     operations.append(('post','/search/plan','检查来源可用性并生成采集请求，不启动任务','SearchRequest',200))
     operations.append(('get','/jobs/{job_id}/similar','推荐本机相似岗位，最多6个，返回shared_keywords说明共同关键词',None,200))
     operations.append(('get','/runtime','读取产品进程标识和限制信息，不发起外网请求',None,200))
-    operations.extend([('get','/public-sector','独立公共部门来源、设置和最近任务',None,200),
-                       ('post','/public-sector/search','搜索央国企岗位和事业单位公告，不混入企业职位','PublicSearchRequest',200),
-                       ('post','/public-sector/settings','独立保存启用来源；取消来源将停止后续采集','PublicSourcesRequest',200),
-                       ('post','/public-sector/collections','异步更新公共部门来源，逐批保存','PublicSourcesRequest',202),
-                       ('get','/public-sector/records/{record_id}','读取公告正文、原站附件与时间证据',None,200),
-                       ('post','/public-sector/records/{record_id}/state','保存独立关注与备注','PublicRecordStateRequest',200)])
     operations.extend([('get','/collections','最近50个任务',None,200),('post','/collections/{task_id}/cancel','请求取消，保留已采集数据和会话',None,202),('post','/collections/{task_id}/resume','从持久化断点续跑，详情跳过已完成项',None,202),('get','/search-plans','列出保存的搜索方案',None,200),('post','/search-plans','保存可重放的搜索方案','PlanRequest',201),('post','/search-plans/{plan_id}/update','更新搜索方案，关联订阅同步生效','PlanRequest',200),('post','/search-plans/{plan_id}/delete','删除方案，订阅保留最后条件快照',None,200),('post','/jobs/{job_id}/state','收藏、忽略、已读、投递状态和备注','JobStateRequest',200),('get','/subscriptions','列出订阅',None,200),('post','/subscriptions','订阅方案或筛选快照','SubscriptionRequest',201),('post','/subscriptions/{subscription_id}/delete','删除订阅',None,200),('get','/notifications','最近100条新职位提醒',None,200),('post','/notifications/read','标记提醒已读；省略ids表示全部','NotificationReadRequest',200)])
     for method,path,summary,schema,status in operations:
         operation={'summary':summary,'responses':{str(status):{'description':'成功','content':{'application/json':{'schema':{'type':'object'}}}},'400':{'$ref':'#/components/responses/Error'},'401':{'$ref':'#/components/responses/Error'},'404':{'$ref':'#/components/responses/Error'},'409':{'$ref':'#/components/responses/Error'},'422':{'$ref':'#/components/responses/Error'}}}

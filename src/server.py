@@ -114,9 +114,6 @@ def make_handler(store, tasks, token, port, api_token=None):
                     for run in runs:
                         run['request'] = json.loads(run.get('request') or '{}')
                 return self.send_json({"token": token, "company_sources": {c:automatic_sources([c]) for c in COMPANIES}, "reverse_rules": REVERSE_RULES, "revision": store.job_revision(), "groups": [{"name": name, "companies": names.split("|")} for name, names in GROUPS], "sources": [{**s, **states[s["id"]], "count": counts.get(s["id"], 0), "session_saved": tasks.sessions.path(s["id"]).exists()} for s in SOURCES], "settings": {**DEFAULTS, **store.settings()}, "total": total, "runs": runs,'plans':store.plans(), "subscriptions": store.subscriptions(), "notifications": store.notifications()}, conditional=True)
-            if path=='/api/public-sector':
-                payload,status=external.get('/api/v1/public-sector')
-                return self.send_json({**payload,'token':token},status)
             if path=='/api/search-plans' or path.startswith('/api/jobs/') or path in {'/api/subscriptions','/api/notifications'}:
                 try:
                     payload,status=external.get(path.replace('/api/','/api/v1/',1))
@@ -129,8 +126,7 @@ def make_handler(store, tasks, token, port, api_token=None):
                 self.send_response(204)
                 self.end_headers()
                 return
-            static = {"/": "index.html", "/app.js": "app.js", "/style.css": "style.css", '/api-docs':'api-docs.html',
-                      '/public-sector':'public-sector.html','/public-sector.js':'public-sector.js','/public-sector.css':'public-sector.css'}.get(path)
+            static = {"/": "index.html", "/app.js": "app.js", "/style.css": "style.css", '/api-docs':'api-docs.html'}.get(path)
             if not static:
                 return self.send_json({"error": "路径不存在"}, 404)
             data = (ROOT / "web" / static).read_bytes()
@@ -174,9 +170,6 @@ def make_handler(store, tasks, token, port, api_token=None):
                 if not isinstance(value, dict):
                     raise ValueError("请求应为对象")
                 path = urlsplit(self.path).path
-                if path.startswith('/api/public-sector/'):
-                    payload,status=external.post(path.replace('/api/','/api/v1/',1),value)
-                    return self.send_json(payload,status)
                 if path == "/api/settings":
                     settings = validate_filters(value)
                     store.save_settings(settings)
