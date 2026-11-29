@@ -167,6 +167,9 @@ def main():
                 page.locator('#company-search').fill('腾讯')
                 assert page.locator('[data-category="all"]').get_attribute('aria-pressed')=='true'
                 assert page.locator('#company-groups [data-company="腾讯"]').count()==1
+                for alias,company_name in [('Google','谷歌'),('Lenovo','联想'),('NVIDIA','英伟达')]:
+                    page.locator('#company-search').fill(alias)
+                    assert page.locator(f'#company-groups [data-company="{company_name}"]').count()==1
                 page.locator('#company-search').fill('')
                 page.locator('[data-category="selected"]').click()
                 assert page.locator('#company-groups [data-company]').count()==2

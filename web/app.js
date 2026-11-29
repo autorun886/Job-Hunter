@@ -170,7 +170,8 @@ function visibleCompanies(category=companyCategory){
   const all=[...new Set(state.groups.flatMap(g=>g.companies))];
   const base=category==='selected'?settings.companies:category==='all'?all:state.groups[Number(category)]?.companies||[];
   const query=$('company-search').value.trim().toLowerCase();
-  return base.filter(c=>c.toLowerCase().includes(query)&&($('show-unavailable').checked||companyWebsites(c).length||category==='selected'));
+  const sourceNames=new Map(state.sources.map(s=>[s.id,(s.name+' '+s.id).toLowerCase()]));
+  return base.filter(c=>(c.toLowerCase().includes(query)||companyWebsites(c).some(id=>sourceNames.get(id)?.includes(query)))&&($('show-unavailable').checked||companyWebsites(c).length||category==='selected'));
 }
 function renderCompanies() {
   const focused=document.activeElement;

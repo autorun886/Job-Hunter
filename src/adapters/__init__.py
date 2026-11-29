@@ -9,8 +9,12 @@ from .didi import collect as collect_didi
 from .enterprise import collect as collect_enterprise
 from .kuaishou import collect as collect_kuaishou
 from .mihoyo import collect as collect_mihoyo
+from .international import collect as collect_international, collect_workday
 
 REGISTRY = {
+    'lenovo': collect_international,
+    'google': collect_international,
+    'workday': collect_workday,
     'deepseek': collect_deepseek,
     'bytedance': collect_paged,
     'boss': collect_paged,

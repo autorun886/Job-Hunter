@@ -11,6 +11,7 @@ GROUPS = [
     ("手机与智能硬件", "华为|荣耀|小米|OPPO|vivo|联想|中兴通讯|传音控股|大疆创新|安克创新|绿联科技|韶音|科大讯飞|海康威视|大华股份|立讯精密|歌尔股份|京东方"),
     ("汽车与机器人", "华为智能汽车解决方案|比亚迪|理想汽车|蔚来汽车|小鹏汽车|小米汽车|零跑汽车|极氪|吉利汽车|长城汽车|上汽集团|宁德时代|地平线机器人|Momenta|文远知行|小马智行|速腾聚创|优必选|宇树科技|智元机器人|云深处科技|傅利叶智能"),
     ("教育招聘与生活服务", "猿辅导|作业帮|好未来|网易有道|掌门教育|BOSS直聘|猎聘|58同城|贝壳找房|链家|安居客|货拉拉|满帮集团|哈啰|曹操出行|同程旅行|去哪儿|途家"),
+    ("国际公司（中国区）", "联想|谷歌|英伟达"),
 ]
 COMPANIES = sorted({c for _, names in GROUPS for c in names.split("|")})
 SOURCES = [
@@ -50,6 +51,9 @@ SOURCES = [
 
 DEFAULTS = {"companies": ["DeepSeek", "字节跳动"], "sources": ["deepseek", "bytedance"], "query": "", "city": "", "rules": [], "mode": "all", "interval_minutes": 360, "auto_refresh": True, "collection_keywords": [],'preset':'','match_categories':[],'exclude_ignored':True,'only_new':False,'since':'','workflow_status':'','query_mode':'smart','sort':'relevance'}
 SOURCES.extend([
+    {'id':'lenovo','name':'联想 Lenovo 中国区官网','url':'https://jobs.lenovo.com/en_US/careers/SearchJobs/China','companies':['联想'],'company':'联想','adapter':'lenovo','login':False,'region':'China'},
+    {'id':'google','name':'谷歌 Google 中国区官网','url':'https://www.google.com/about/careers/applications/jobs/results/?location=China','companies':['谷歌'],'company':'谷歌','adapter':'google','login':False,'region':'China'},
+    {'id':'nvidia','name':'英伟达 NVIDIA 中国区官网','url':'https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite','api_root':'https://nvidia.wd5.myworkdayjobs.com/wday/cxs/nvidia/NVIDIAExternalCareerSite','companies':['英伟达'],'company':'英伟达','adapter':'workday','login':False,'region':'China'},
     {'id':'sunborn','name':'散爆网络社招官网','url':'https://jobs.sunborngame.com/social-recruitment/micateam/142158/#/jobs','companies':['散爆网络'],'company':'散爆网络','adapter':'moka','login':False,'recruitment_type':'social'},
     {'id':'sunborn-campus','name':'散爆网络校招与实习官网','url':'https://jobs.sunborngame.com/campus-recruitment/micateam/146166#/jobs','companies':['散爆网络'],'company':'散爆网络','adapter':'moka','login':False,'recruitment_type':'campus'},
     {'id':'shiyue','name':'诗悦网络社招官网','url':'https://app.mokahr.com/social-recruitment/shiyuehr/72054#/jobs','companies':['诗悦网络'],'company':'诗悦网络','adapter':'moka','login':False,'recruitment_type':'social'},

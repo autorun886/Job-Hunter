@@ -1,11 +1,14 @@
 # 来源接入与扩展指南
 
-当前有 47 个官方职位来源，另有 BOSS 采集适配器、待接入的猎聘和百度入口。公司目录与来源独立：目录中的其他公司仍需增加适配器。原计划的后续重点包括拼多多、宇树等独立招聘系统，以及百度入口问题的确认。
+当前有 50 个官方职位来源，另有 BOSS 采集适配器、待接入的猎聘和百度入口。公司目录与来源独立：目录中的其他公司仍需增加适配器。原计划的后续重点包括拼多多、宇树等独立招聘系统，以及百度入口问题的确认。
 
 ## 已注册来源
 
 | ID | 来源 | 适配器 | 公司范围 |
 | --- | --- | --- | --- |
+| `lenovo` | [联想中国区](https://jobs.lenovo.com/en_US/careers/SearchJobs/China) | lenovo | 联想，按工作地点筛选中国区 |
+| `google` | [谷歌中国区](https://www.google.com/about/careers/applications/jobs/results/?location=China) | google | 谷歌，包括原站列出的 YouTube、Google Cloud 职位 |
+| `nvidia` | [英伟达中国区](https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite) | workday | 英伟达，动态解析官网 China 国家筛选项 |
 | `deepseek` | [DeepSeek 官网](https://talent.deepseek.com/) | deepseek | DeepSeek |
 | `bytedance` | [字节跳动官网](https://jobs.bytedance.com/experienced/position) | bytedance | 字节跳动 / 字节Seed / 抖音电商 / 火山引擎 |
 | `minimax` | [MiniMax 官网](https://vrfi1sk8a0.jobs.feishu.cn/index/) | feishu | MiniMax |
@@ -58,6 +61,12 @@
 | `liepin` | [猎聘](https://www.liepin.com/) | 待接入 | 所选公司 |
 
 ## 采集能力与限制
+
+国际公司来源固定采集中国区：谷歌使用官方 `location=China`，联想通过官方 `China` 搜索入口读取后逐条核对工作地点，英伟达从 Workday 返回的国家分类中解析 China 筛选 ID，并读取详情核对全部地点。岗位名称或描述提到 China 不构成中国区地点证据。多地点岗位仅保留明确的中国区地点。英文城市名保留原文并补充常见中文城市名；这不是职位正文翻译。
+
+谷歌与联想每个采集词最多 10 页，默认补充前 40 条详情，指定采集词时最多 100 条；联想的 China 关键词入口是有界搜索，不代表穷举所有中国区职位。英伟达每词最多 200 条，详情读取后渐进保存；官方国家筛选缺失时直接报错，不退回全球列表。采集失败或未观察到某职位均不自动下架既有职位。三个来源使用通用入口，不把所有岗位预设为社招；实习等类型按职位自身文本判断。
+
+2026-11-29 通过产品外部 API 进行实测，三个来源以 `security` 为官网采集词，最终成功保存联想 9 条、谷歌 7 条、英伟达 11 条，共 27 条中国区职位，均补齐详情。该数量是当次关键词搜索的观察结果，不代表全量或固定数量。联想使用服务端返回的公开职位 DOM，跳过会拖慢加载的外部脚本；支持带职位名称及仅含数字 ID 的两种详情链接。英伟达兼容附加地点的字符串和对象形式，以及职位链接中的发布版本后缀，使用正式职位编号去重。
 
 | 适配器 | 原站关键词 | 列表预算 | 描述与详情 |
 | --- | --- | --- | --- |
