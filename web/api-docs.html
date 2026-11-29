@@ -47,11 +47,12 @@ POST /api/v1/sources/boss/login             请求账号持有人登录，正文
 POST /api/v1/sources/boss/login/complete    请求核验登录状态，正文 {}</pre>
 <h2>央国企与事业单位（独立工作区）</h2><pre>GET  /api/v1/public-sector
 POST /api/v1/public-sector/collections  {"sources":["guopin-public","mohrss-public","shanghai-public"]}
+POST /api/v1/public-sector/collections  {"sources":["beijing-public","tianjin-public","shanghai-sasac-public"]}
 POST /api/v1/public-sector/search       {"query":"计算机","status":"closing","limit":50,"offset":0}
 POST /api/v1/public-sector/settings     {"sources":["guopin-public"]}
 GET  /api/v1/public-sector/records/{record_id}
 POST /api/v1/public-sector/records/{record_id}/state  {"favorite":true,"note":"准备材料"}</pre>
-<p>来源、记录、关注和备注独立保存。search 支持 sources、query、sector（state_owned / central / local / institution）、city、recruitment_type、education、include_unspecified、status（open / closing / upcoming / closed / unknown）、include_notices、favorite、regex、exclude_regex、sort（recent / deadline）、limit 和 offset。open 表示已取得截止时间且尚未截止；未知日期不计入。更新进度通过 GET /public-sector 的 runs 查询；来源取消后在检查点停止。公告与岗位分别标记，附件尚未拆成岗位，不推断编制。</p>
+<p>来源、记录、关注和备注独立保存。search 支持 sources、query、sector（state_owned / central / local / institution）、city、recruitment_type、education、include_unspecified、status（open / closing / upcoming / closed / unknown）、include_notices、favorite、regex、exclude_regex、sort（recent / deadline）、limit 和 offset。city 同时筛选明确工作地点 location 与公告发布范围 region，界面分别标注。北京混合招聘对象返回 recruitment.type: multiple 及 types 数组，可按任一明确对象匹配。open 表示已取得截止时间且尚未截止；未知日期不计入。更新进度通过 GET /public-sector 的 runs 查询；来源取消后在检查点停止。公告与岗位分别标记，detail_kind: poster 表示图片海报并保留原图附件，不做 OCR、不推断图内条件。附件尚未拆成岗位，不推断编制。</p>
 <h2>独立客户端</h2><pre>python client.py plan --preset reverse --companies ByteDance --sources 字节跳动官网 BOSS直聘
 python client.py search --preset reverse --companies 字节跳动 --sources bytedance --collect --retry-failed --keywords 逆向 --wait 30
 python client.py task 6 --wait 0</pre><p>客户端只通过产品API读写；本机默认从加密凭证文件读取令牌，也可使用环境变量配置。结果数量、筛选依据、来源覆盖与采集失败会分别返回，零条结果不等于官网无岗位。退出码0：完成，2：来源失败，3：客户端错误，4：任务未结束。</p>

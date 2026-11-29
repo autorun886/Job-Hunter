@@ -11,7 +11,7 @@ from src.storage import Store
 from src.tasks import Tasks
 from src.catalog import DEFAULTS
 from src.adapters.base import browser_launch
-from src.public_sector import collect_source
+from src.public_sector import collect_source, SOURCES
 from playwright.sync_api import sync_playwright
 
 
@@ -68,7 +68,7 @@ def main():
                 assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), 'Mobile overflow'
                 page.locator('#source-guopin-public').uncheck()
                 page.wait_for_function("()=>document.querySelectorAll('.public-record').length===1")
-                assert public.settings()['sources']==['mohrss-public','shanghai-public']
+                assert public.settings()['sources']==[s['id'] for s in SOURCES if s['id']!='guopin-public']
                 assert store.settings()==original
                 page.reload();page.locator('.public-record').first.wait_for()
                 assert not page.locator('#source-guopin-public').is_checked()
@@ -87,6 +87,18 @@ def main():
                 assert [r['external_id'] for r in batches]==['1','2']
                 assert requests==[(1,'fixture-site'),(2,'fixture-site')]
                 assert batches[1]['sector']=='institution'
+                context.unroute('**/*')
+                def regional_route(route):
+                    if route.request.url.endswith('.png'):route.fulfill(status=404,body='')
+                    elif route.request.url.endswith('/sydwgkzp/'):
+                        route.fulfill(content_type='text/html; charset=utf-8',body='<a href="./202611/t20261129_fixture.html"><span>公开招聘公告</span><div>2026-11-29</div></a>')
+                    else:route.fulfill(content_type='text/html; charset=utf-8',body='<div id="zoom">招聘海报<img src="/cmsres/poster.png"></div>')
+                context.route('**/*',regional_route);batches=[]
+                source=next(dict(s) for s in SOURCES if s['id']=='tianjin-public');source['url']='https://fixture.test/sydwgkzp/'
+                collect_source(fixture,source,lambda:True,lambda rows:batches.extend(rows),lambda text:None,{})
+                assert batches[-1]['title']=='公开招聘公告'
+                assert batches[-1]['detail_kind']=='poster'
+                assert batches[-1]['attachments'][0]['url']=='https://fixture.test/cmsres/poster.png'
                 context.close()
                 browser.close()
             print(json.dumps({'status':'passed','checks':['independent settings/data','sectors','unknown dates','details','attachments','note drafts','favorites','regex','source persistence','mobile overflow','console']}))

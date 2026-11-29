@@ -18,6 +18,8 @@ async function api(path='',body,signal){
 function filters(){return {...Object.fromEntries(Object.entries(fields).map(([id,key])=>[key,el(id).value.trim()])),include_notices:el('public-notices').checked,include_unspecified:el('public-unknown').checked,favorite,limit};}
 function persist(){try{localStorage.setItem('job-hunter-public-filters',JSON.stringify(filters()));}catch{}}
 function sourceName(id){return state.sources.find(s=>s.id===id)?.name||id;}
+function locationText(row){return row.location||(row.region?'发布范围：'+row.region:'');}
+function bodyKind(row){return row.detail_kind==='poster'?'图片海报':'正文待补充';}
 function renderState(){
  const focused=document.activeElement?.dataset.publicSource?document.activeElement.id:sourceFocus;
  const checked=new Set(state.settings.sources);
@@ -35,7 +37,7 @@ function renderResults(data,append=false){
  el('public-summary').textContent=`${data.total} 条匹配 · ${data.coverage.full} 条有完整正文 · ${data.coverage.deadline_known} 条有明确截止时间${favorite?' · 仅显示已关注信息':''}`;
  el('public-more').hidden=!data.has_more;
  if(!rows.length){el('public-results').innerHTML=`<div class="empty"><h3>${!state.settings.sources.length?'尚未选择来源':state.total?'这组条件暂无匹配':'先获取第一批招聘信息'}</h3><p>${!state.settings.sources.length?'勾选一个官方来源，再搜索或更新。':state.total?'可以清空关键词、放宽时间状态，或切换来源。未注明时间的信息不计入“已知截止前”。':'点击上方“更新所选来源”。已有企业职位不会出现在这里。'}</p></div>`;return;}
- el('public-results').innerHTML=rows.map(r=>`<article class="public-record"><div><div class="public-record-tags"><span class="tag">${esc(state.sectors[r.sector]||'性质待核对')}</span><span class="tag">${r.kind==='job'?'具体岗位':r.kind==='notice'?'公示 / 后续通知':'招聘公告'}</span>${r.recruitment.type!=='unspecified'?`<span class="tag">${esc(r.recruitment.type_label)}</span>`:''}${r.detail_kind!=='full'?'<span class="tag">正文待补充</span>':''}</div><h3><button data-open="${r.id}">${esc(r.title)}</button></h3><p>${esc([r.unit,r.location,r.education,r.experience].filter(Boolean).join(' · ')||'具体岗位、地区与资格条件请核对公告及附件')}</p><p>${esc(sourceName(r.source))} · 发布 ${esc(when(r.published_at))}</p></div><div class="public-record-side"><span class="${r.registration_status==='closing'?'closing':''}">${esc(statusNames[r.registration_status])}</span>${r.deadline?`<time datetime="${esc(r.deadline)}">${esc(when(r.deadline))}</time><span>报名截止</span>`:'<span>未取得明确截止时间</span>'}<button class="text-button" data-favorite="${r.id}" aria-pressed="${r.favorite}">${r.favorite?'★ 已关注':'☆ 关注'}</button></div></article>`).join('');
+ el('public-results').innerHTML=rows.map(r=>`<article class="public-record"><div><div class="public-record-tags"><span class="tag">${esc(state.sectors[r.sector]||'性质待核对')}</span><span class="tag">${r.kind==='job'?'具体岗位':r.kind==='notice'?'公示 / 后续通知':'招聘公告'}</span>${r.recruitment.type!=='unspecified'?`<span class="tag">${esc(r.recruitment.type_label)}</span>`:''}${r.detail_kind!=='full'?'<span class="tag">'+esc(bodyKind(r))+'</span>':''}</div><h3><button data-open="${r.id}">${esc(r.title)}</button></h3><p>${esc([r.unit,locationText(r),r.education,r.experience].filter(Boolean).join(' · ')||'具体岗位、地区与资格条件请核对公告及附件')}</p><p>${esc(sourceName(r.source))} · 发布 ${esc(when(r.published_at))}</p></div><div class="public-record-side"><span class="${r.registration_status==='closing'?'closing':''}">${esc(statusNames[r.registration_status])}</span>${r.deadline?`<time datetime="${esc(r.deadline)}">${esc(when(r.deadline))}</time><span>报名截止</span>`:'<span>未取得明确截止时间</span>'}<button class="text-button" data-favorite="${r.id}" aria-pressed="${r.favorite}">${r.favorite?'★ 已关注':'☆ 关注'}</button></div></article>`).join('');
 }
 async function search(reset=true,append=false){
  if(!state)return;
@@ -53,10 +55,10 @@ function openDetail(id){
  selected=rows.find(r=>r.id===id);if(!selected)return;
  const r=selected;
  el('public-detail-title').textContent=r.title;el('public-detail-source').textContent=sourceName(r.source);
- el('public-detail-meta').textContent=[state.sectors[r.sector],r.kind==='job'?'具体岗位':'公告，岗位表未拆分',r.unit,r.location,r.education,r.recruitment.type!=='unspecified'?r.recruitment.type_label:''].filter(Boolean).join(' · ');
+ el('public-detail-meta').textContent=[state.sectors[r.sector],r.kind==='job'?'具体岗位':'公告，岗位表未拆分',r.unit,locationText(r),r.education,r.recruitment.type!=='unspecified'?r.recruitment.type_label:''].filter(Boolean).join(' · ');
  el('public-original').href=link(r.url);
  el('public-deadline-evidence').textContent=`${statusNames[r.registration_status]}${r.deadline?' · 截止 '+when(r.deadline):' · 请以原公告为准'}\n${r.deadline_evidence||'尚未取得明确报名截止时间。'}${r.registration_start?'\n报名开始：'+when(r.registration_start):''}`;
- el('public-detail-body').textContent=r.description||'本轮已保存标题与原始链接，尚未取得正文。请到原站阅读完整公告和附件，再核对报名资格。';
+ el('public-detail-body').textContent=(r.detail_kind==='poster'?'本公告主要以图片海报发布。请打开下方的原站海报或前往原站核对岗位与报名要求。\n\n':'')+(r.description|| (r.detail_kind==='poster'?'':'本轮已保存标题与原始链接，尚未取得正文。请到原站阅读完整公告和附件，再核对报名资格。'));
  el('public-attachment-list').innerHTML=(r.attachments||[]).map(a=>`<li><a href="${esc(link(a.url))}" target="_blank" rel="noopener noreferrer">${esc(a.name)} ↗</a></li>`).join('');
  el('public-attachments').hidden=!r.attachments?.length;
  el('public-detail-favorite').textContent=r.favorite?'★ 已关注':'☆ 关注这条信息';

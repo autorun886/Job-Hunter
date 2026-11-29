@@ -12,7 +12,7 @@ from .search_config import SEARCH_FIELDS, portable_filters
 from .storage import now
 from .requirements import enrich
 from .recommendations import Recommendations
-from .public_sector import PublicSector
+from .public_sector import PublicSector, SOURCES as PUBLIC_SOURCES
 
 
 class APIError(Exception):
@@ -326,7 +326,7 @@ def openapi():
     paths = {}
     schemas['PublicSearchRequest']={'type':'object','additionalProperties':False,'properties':{
         **{k:{'type':'string','maxLength':500} for k in ['query','city','education','regex','exclude_regex']},
-        'sources':{'type':'array','items':{'type':'string','enum':['guopin-public','mohrss-public','shanghai-public']}},
+        'sources':{'type':'array','items':{'type':'string','enum':[s['id'] for s in PUBLIC_SOURCES]}},
         'sector':{'type':'string','enum':['','state_owned','central','local','institution']},
         'recruitment_type':{'type':'string','enum':['','social','campus','intern','unspecified']},
         'status':{'type':'string','enum':['','open','closing','unknown','closed','upcoming']},
