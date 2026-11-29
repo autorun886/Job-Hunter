@@ -49,7 +49,10 @@ def main():
                 assert page.locator('#preview-rules').count()==0
                 assert page.get_by_role('button',name='搜索职位',exact=True).count()==1
                 assert page.locator('#save-options').evaluate('(el)=>!el.closest(".filters-panel")')
-                assert page.locator('#city-options option').count()>350
+                assert page.locator('#city').get_attribute('list') is None
+                assert page.locator('#query').get_attribute('autocomplete')=='off'
+                assert '例如' not in page.locator('#query').get_attribute('placeholder')
+                assert page.locator('#city-options').count()==0
                 page.locator('#choose-city').click()
                 page.locator('#location-search').fill('广东')
                 assert page.locator('#location-cities [data-location="深圳"]').count()==1

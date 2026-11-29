@@ -21,14 +21,14 @@
   <header class="page-header"><div><p class="breadcrumb">我的工作区 <span>/</span> <span id="crumb">发现职位</span></p><h1 id="page-title">发现职位</h1><p id="page-description">从意向公司中，找到值得进一步了解的机会。</p></div><div id="refresh-controls" class="refresh-controls"><label class="sr-only" for="update-mode">更新范围</label><select id="update-mode"><option value="default">官网默认列表</option><option value="query">按当前关键词</option></select><button id="refresh" class="outline">↻ 更新职位</button></div></header>
   <div id="error" role="alert" hidden></div>
   <section id="search-view">
-    <form id="search-form"><div class="searchbox"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><label class="sr-only" for="query">职位或技能关键词</label><input id="query" placeholder="搜索职位、技能关键词，例如 Python、后端"><button id="search-submit" class="primary" type="submit">搜索职位</button></div><div class="search-actions"><span>搜索已收录职位；获取新职位请用右上角“更新职位”</span></div></form>
+    <form id="search-form" autocomplete="off"><div class="searchbox"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><label class="sr-only" for="query">职位或技能关键词</label><input id="query" type="search" autocomplete="off" spellcheck="false" placeholder="搜索职位或技能"><button id="search-submit" class="primary" type="submit">搜索职位</button></div><div class="search-actions"><span>搜索已收录职位；获取新职位请用右上角“更新职位”</span></div></form>
 
     <section class="scope company-picker" aria-labelledby="scope-title">
       <div class="section-head"><div class="company-heading"><h2 id="scope-title">意向公司</h2><span id="selected-count"></span></div><button id="toggle-scope" class="outline" aria-expanded="true" aria-controls="scope-options">收起公司列表 ↑</button></div>
       <div id="selected-companies" class="selected-companies" aria-label="已选意向公司"></div>
       <p id="scope-summary" class="scope-summary" hidden></p>
       <div id="scope-options">
-        <div class="company-search-tools"><label class="sr-only" for="company-search">搜索公司名称</label><input id="company-search" type="search" placeholder="搜索公司名称，例如：小米、DeepSeek"><label class="company-availability"><input id="show-unavailable" type="checkbox">包括待接入公司</label></div>
+        <div class="company-search-tools"><label class="sr-only" for="company-search">搜索公司名称</label><input id="company-search" type="search" autocomplete="off" spellcheck="false" placeholder="搜索公司名称"><label class="company-availability"><input id="show-unavailable" type="checkbox">包括待接入公司</label></div>
         <nav id="company-categories" class="company-categories" aria-label="公司行业分类"></nav>
         <div class="company-list-heading"><span id="company-list-caption"></span><button id="select-category" class="text-button">选择当前分类</button></div>
         <div id="company-groups" class="company-grid" aria-label="可选公司"></div>
@@ -38,7 +38,7 @@
       <section class="rules-panel filters-panel" aria-labelledby="rules-title">
         <div class="section-head"><h2 id="rules-title">职位筛选</h2><button id="reset-filters" class="text-button" type="button">清空全部条件</button></div>
 
-                <div class="filter-field-group"><h3>工作要求</h3><div class="job-filters"><div class="location-filter"><label for="city">工作地点</label><div class="location-input"><input form="search-form" id="city" list="city-options" placeholder="不限地点，可输入多个城市" aria-describedby="city-help"><button id="choose-city" class="outline" type="button" aria-haspopup="dialog">选择</button></div><datalist id="city-options"></datalist><span id="city-help" class="muted">多个地点用逗号分隔，满足任一即可</span></div>
+                <div class="filter-field-group"><h3>工作要求</h3><div class="job-filters"><div class="location-filter"><label for="city">工作地点</label><div class="location-input"><input form="search-form" id="city" autocomplete="off" spellcheck="false" placeholder="不限地点" aria-describedby="city-help"><button id="choose-city" class="outline" type="button" aria-haspopup="dialog">选择</button></div><span id="city-help" class="muted">多个地点用逗号分隔，满足任一即可</span></div>
         <label for="education">学历要求<select id="education"><option value="">全部学历</option><option value="any">不限学历</option><option value="associate_or_below">大专及以下</option><option value="bachelor">本科</option><option value="master">硕士</option><option value="doctor">博士</option><option value="unspecified">未注明学历</option></select></label>
         <label for="experience">经验要求<select id="experience"><option value="">全部经验</option><option value="any">经验不限</option><option value="entry">应届 / 实习</option><option value="junior">1–3年</option><option value="mid">3–5年</option><option value="senior">5–10年</option><option value="expert">10年以上</option><option value="unspecified">未注明经验</option></select></label>
         <label class="unspecified-option"><input id="include-unspecified" type="checkbox">保留未注明学历或经验的职位</label></div></div>
@@ -46,11 +46,11 @@
 
         <p id="filter-status" class="filter-status" role="status" hidden></p><div class="filter-bottom"><details class="advanced-filters"><summary>高级关键词条件<span class="advanced-summary-hint">限定查找位置 / 排除词 / 多条件组合</span></summary><p class="muted advanced-filter-help">一般搜索只需填写上方关键词；这里用于限定查找位置、排除词或组合多个条件。</p><label class="mode-label">条件组合<select id="rule-mode"><option value="all">所有条件都满足</option><option value="any">满足任一条件</option></select></label><div id="rules"></div><button id="add-rule" class="outline full">＋ 添加关键词条件</button></details><p class="filter-manual-hint">下拉选项即时生效；修改地点或关键词后，点击“搜索职位”。</p></div>
       </section>
-    <details id="save-options" class="save-options"><summary>保存的搜索</summary><div class="save-options-body"><p class="save-options-intro muted">把已搜索的公司、关键词和筛选组合存为方案，下次一键恢复。</p>    <section class="plan-bar" aria-label="搜索方案"><label for="saved-plan">使用已保存的方案</label><select id="saved-plan"><option value="">当前搜索（未套用方案）</option></select><input id="plan-name" aria-label="方案名称" placeholder="例如：北京 · 本科 · 后端"><button id="save-plan" class="outline">另存搜索</button><button id="update-plan" class="text-button" disabled>更新此搜索</button><button id="delete-plan" class="text-button" disabled>删除搜索</button></section></div></details>
+    <details id="save-options" class="save-options"><summary>保存的搜索</summary><div class="save-options-body"><p class="save-options-intro muted">把已搜索的公司、关键词和筛选组合存为方案，下次一键恢复。</p>    <section class="plan-bar" aria-label="搜索方案"><label for="saved-plan">使用已保存的方案</label><select id="saved-plan"><option value="">当前搜索（未套用方案）</option></select><input id="plan-name" aria-label="方案名称" placeholder="搜索名称"><button id="save-plan" class="outline">另存搜索</button><button id="update-plan" class="text-button" disabled>更新此搜索</button><button id="delete-plan" class="text-button" disabled>删除搜索</button></section></div></details>
     <div id="active-filters" class="active-filters" aria-label="已应用的筛选条件" hidden></div>
     <div class="workbench">
       <section class="results-panel" aria-labelledby="results-title">
-        <form id="favorites-form" hidden><label for="favorites-query">搜索我的收藏</label><div class="searchbox"><input id="favorites-query" placeholder="职位、公司或技能"><button class="primary" type="submit">搜索收藏</button></div><label class="favorites-sort">排序<select id="favorites-sort"><option value="recent">最新发现</option><option value="company">按公司</option></select></label></form>
+        <form id="favorites-form" autocomplete="off" hidden><label for="favorites-query">搜索我的收藏</label><div class="searchbox"><input id="favorites-query" type="search" autocomplete="off" spellcheck="false" placeholder="搜索收藏的职位"><button class="primary" type="submit">搜索收藏</button></div><label class="favorites-sort">排序<select id="favorites-sort"><option value="recent">最新发现</option><option value="company">按公司</option></select></label></form>
 
         <div class="result-utility"><div id="coverage" class="coverage" aria-live="polite"></div>
         <div class="daily-filters"><span class="result-filter-label">结果管理</span><label><input id="only-new" type="checkbox">只看未读</label><label><input id="show-ignored" type="checkbox">包含不感兴趣</label><label for="workflow-filter">处理状态</label><select id="workflow-filter"><option value="">全部状态</option><option value="new">未处理</option><option value="researching">待研究</option><option value="applied">已投递</option><option value="interviewing">面试中</option><option value="closed">已结束</option></select></div></div>
@@ -67,7 +67,7 @@
 </main>
 <dialog id="location-dialog" aria-labelledby="location-title">
   <div class="dialog-top"><div><h2 id="location-title">选择工作地点</h2><p class="muted">支持多选，职位符合任一地点即可</p></div><button id="close-locations" class="outline" type="button" aria-label="关闭地点选择">关闭 ×</button></div>
-  <div class="location-tools"><label class="sr-only" for="location-search">搜索城市或省份</label><input id="location-search" type="search" placeholder="搜索城市或省份，例如：苏州、广东"><button id="clear-locations" class="text-button" type="button">不限地点</button></div>
+  <div class="location-tools"><label class="sr-only" for="location-search">搜索城市或省份</label><input id="location-search" type="search" autocomplete="off" spellcheck="false" placeholder="搜索城市或省份"><button id="clear-locations" class="text-button" type="button">不限地点</button></div>
   <div id="location-selected" class="location-selected" aria-label="已选工作地点"></div>
   <div class="location-browser"><nav id="location-regions" aria-label="地点分类"></nav><div id="location-cities" aria-label="可选城市"></div></div>
   <div class="location-footer"><span id="location-count" class="muted" role="status"></span><button id="apply-locations" class="primary" type="button">应用地点</button></div>

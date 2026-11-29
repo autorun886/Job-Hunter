@@ -61,7 +61,6 @@ function notify(message) {
 const popularLocations=['北京','上海','深圳','广州','杭州','成都','武汉','南京','苏州','西安','长沙','重庆','天津','合肥','厦门','远程'];
 let locationRegion='常用城市',locationDraft=new Set();
 const splitLocations=value=>value.split(/[,，、;；\s]+/).map(s=>s.trim()).filter(Boolean);
-$('city-options').innerHTML=[...new Set([...popularLocations,...Object.values(locationGroups).flat()])].map(city=>`<option value="${escapeHTML(city)}"></option>`).join('');
 function renderLocations(){
   const query=$('location-search').value.trim().toLocaleLowerCase();
   $('location-regions').innerHTML=['常用城市',...Object.keys(locationGroups)].map(region=>`<button type="button" class="location-region" data-location-region="${escapeHTML(region)}" aria-pressed="${!query&&region===locationRegion}">${escapeHTML(region)}</button>`).join('');
