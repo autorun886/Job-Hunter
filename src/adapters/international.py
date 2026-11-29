@@ -6,13 +6,7 @@ from urllib.parse import quote, urlencode, urlsplit
 from .base import AuthRequired, CollectionStopped, RateLimited, check_auth, navigate
 from .enterprise import plain, request_json
 
-CITY_NAMES = {
-    'Beijing':'北京', 'Shanghai':'上海', 'Shenzhen':'深圳', 'Guangzhou':'广州',
-    'Hangzhou':'杭州', 'Chengdu':'成都', 'Wuhan':'武汉', 'Nanjing':'南京',
-    'Suzhou':'苏州', 'Xian':'西安', "Xi’an":'西安', "Xi'an":'西安',
-    'Tianjin':'天津', 'Chongqing':'重庆', 'Hefei':'合肥', 'Changsha':'长沙',
-    'Dalian':'大连', 'Dongguan':'东莞', 'Xiamen':'厦门', 'Shenyang':'沈阳',
-}
+from ..geography import CITY_NAMES
 
 
 def china_location(value):
@@ -149,8 +143,9 @@ def collect_workday(page,source,companies,check_enabled,keywords=(),progress=Non
                 if nested:return nested
         facets=country_facet(initial.get('facets',[]))
         if not facets:raise RuntimeError('来源未提供中国区筛选项，已停止采集')
+        detail_reads=0
         for keyword in keywords or ['']:
-            for number in range(10):
+            for number in range(1 if source.get('_native_search') else 10):
                 enabled();data=request_json(page,root+'/jobs',body={'appliedFacets':facets,'limit':20,'offset':number*20,'searchText':keyword})
                 if not isinstance(data.get('jobPostings'),list) or type(data.get('total')) is not int:raise RuntimeError('Workday 职位列表字段已变化')
                 batch=[]
@@ -160,7 +155,15 @@ def collect_workday(page,source,companies,check_enabled,keywords=(),progress=Non
                     # Workday adds a posting revision suffix, e.g. _JR2027480-1.
                     identity=re.sub(r'-\d+$','',path.rsplit('_',1)[-1])
                     if identity in seen:continue
+                    if source.get('_native_search') and china_location(row.get('locationsText','')):
+                        job={'external_id':identity,'company':source['company'],'title':plain(row.get('title')),
+                             'url':source['url'].split('?',1)[0]+path,'location':location_label(row['locationsText']),
+                             'department':'','description':'','description_kind':'listing'}
+                        if not job['title']:raise RuntimeError('Workday 职位标题缺失')
+                        seen.add(identity);jobs.append(job);batch.append(job);publish([job],'listing');continue
+                    if source.get('_native_search') and detail_reads>=3:continue
                     # Details supply all locations for cards labelled "Multiple Locations".
+                    detail_reads+=1
                     info=request_json(page,root+path).get('jobPostingInfo',{})
                     if info.get('jobReqId')!=identity:raise RuntimeError('Workday 职位详情标识不一致')
                     primary=info.get('location','')

@@ -42,7 +42,9 @@ def collect(page, source, companies, check_enabled, keywords=(), progress=None, 
             check_auth(page, source)
             raise RuntimeError("未识别到职位列表；可能页面结构变更或需要人工验证") from None
         check_auth(page, source)
-        for page_number in range(10):
+        page_limit=100 if source.get('_inventory_search') else 10
+        exhausted=False
+        for page_number in range(page_limit):
             if not check_enabled():
                 raise CollectionStopped("来源已取消，任务停止")
             if is_feishu:
@@ -63,11 +65,11 @@ def collect(page, source, companies, check_enabled, keywords=(), progress=None, 
                 jobs.append(job);batch.append(job)
             publish(batch,'listing')
             report(f'已读取第 {page_number+1} 页，累计 {len(jobs)} 条，关键词：{keyword or "默认列表"}')
-            if page_number==9:
-                break
             next_button = page.locator('button[aria-label="Next Page"], .atsx-pagination-next:not([aria-disabled="true"]), .ats-pagination-next:not(.ats-pagination-disabled), .options-pages a.next').first
-            if not new or not next_button.count() or not next_button.is_visible() or not next_button.is_enabled():
+            if not next_button.count() or not next_button.is_visible() or not next_button.is_enabled():
+                exhausted=True
                 break
+            if not new or page_number==page_limit-1:break
             previous = items[0]['url'] if items else ''
             report(f'正在翻至第 {page_number+2} 页')
             # Optional recruitment-assistant onboarding can cover the pagination.
@@ -96,8 +98,10 @@ def collect(page, source, companies, check_enabled, keywords=(), progress=None, 
     if not jobs:
         raise RuntimeError("本轮没有确认匹配的职位，保留历史记录；请检查公司名称与页面状态")
     publish(jobs,'listing_complete')
-    if is_feishu and keywords:
-        for index,job in enumerate(jobs[:100]):
+    if source.get('_inventory_search') and exhausted:publish(jobs,'snapshot_complete')
+    if is_feishu and (keywords or source.get('_inventory_search')):
+        candidates=[job for job in jobs if job.get('description_kind')!='full'][:20] if source.get('_inventory_search') else jobs[:100]
+        for index,job in enumerate(candidates):
             if not check_enabled():
                 raise CollectionStopped('来源或公司已取消，任务停止')
             cached=detail_cache.get(job['external_id'])

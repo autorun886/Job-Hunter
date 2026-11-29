@@ -19,6 +19,32 @@ from src.tasks import Tasks
 
 
 class ExternalAPITests(unittest.TestCase):
+    def test_refresh_preserves_applied_filters_and_does_not_save_them(self):
+        filters={'companies':['DeepSeek'],'sources':['deepseek'],'query':'Python','city':'广东省','education':'bachelor'}
+        before=self.store.settings()
+        empty={'queued':[],'reused':[],'cached':[],'cooldown':[],'skipped':[]}
+        with patch.object(self.tasks.searches,'submit',return_value=empty) as submit:
+            request=urllib.request.Request(self.base+'/api/refresh',data=json.dumps({'filters':filters}).encode(),headers={'X-Job-Hunter-Token':'ui-token','Content-Type':'application/json'})
+            with urllib.request.urlopen(request) as response:self.assertEqual(response.status,200)
+            applied=submit.call_args.args[0]
+            for key,value in filters.items():self.assertEqual(applied[key],value)
+            self.assertTrue(submit.call_args.kwargs['revalidate'])
+            self.client.search_online(**filters,revalidate=True)
+            self.assertTrue(submit.call_args.kwargs['revalidate'])
+        self.assertEqual(self.store.settings(),before)
+
+    def test_province_locations_and_explicit_online_search(self):
+        self.store.ingest('deepseek',[{'external_id':str(i),'company':'DeepSeek','title':'Python工程师','location':city,'url':f'https://example.test/p/{i}'} for i,city in enumerate(['深圳','广州','苏州'])])
+        filters={'companies':['DeepSeek'],'sources':['deepseek'],'city':'广东省','query':'Python'}
+        self.assertEqual(self.client.search(**filters)['total'],2)
+        before=self.store.settings()
+        with patch.object(self.tasks.searches,'submit',return_value={'queued':[],'reused':[],'cached':[],'cooldown':[],'skipped':[{'source':'deepseek','reason':'NATIVE_SEARCH_UNVERIFIED'}]}) as submit:
+            self.client.search(**filters);submit.assert_not_called()
+            result=self.client.search_online(**filters)
+            self.assertEqual(result['total'],2);self.assertIn('native_search',result)
+            submit.assert_called_once()
+        self.assertEqual(self.store.settings(),before)
+
     def test_source_health_is_async_cached_and_read_only(self):
         before=(self.store.job_revision(),self.store.settings(),self.store.sources())
         with patch.object(self.tasks.health,'probe',return_value=('healthy','LIST_CONTRACT_OK','列表结构正常',2)):

@@ -31,6 +31,8 @@ class Tasks:
         self.browser_slots = threading.BoundedSemaphore(2)
         from .source_health import SourceHealth
         self.health = SourceHealth(store,self)
+        from .source_search import NativeSearch
+        self.searches = NativeSearch(store,self)
 
     def enabled(self, source, settings=None):
         settings = self.store.settings() if settings is None else settings
@@ -124,7 +126,32 @@ class Tasks:
         resume=None
         if previous:
             resume={**checkpoint,'jobs':self.store.jobs_by_ids(list(known_ids))}
+        native_rows={}
+        inventory_rows={}
+        inventory_complete=False
+        inventory_total=None
+        detail_cache={}
         def publish(rows,phase):
+            nonlocal inventory_complete
+            if config.get('_inventory_search'):
+                from .retrieval import SNAPSHOT_LIMIT, InventoryLimitReached
+                for row in rows:
+                    cached_detail=detail_cache.get(row['external_id'])
+                    if cached_detail and row.get('description_kind')!='full':
+                        row.update({key:cached_detail[key] for key in ['description','description_kind','detail_fetched_at']})
+                    inventory_rows[row['external_id']]=row
+                    if len(inventory_rows)>SNAPSHOT_LIMIT and phase!='complete':
+                        raise InventoryLimitReached(list(inventory_rows.values()))
+                if phase=='snapshot_complete':inventory_complete=True
+                # Publish complete inventories atomically after collection succeeds.
+                return
+            if config.get('_native_search') and phase not in {'complete'}:
+                remaining=20-len(native_rows)
+                rows=[row for row in rows if row['external_id'] in native_rows or remaining>0][:max(remaining,0)]
+                for row in rows:
+                    cached_detail=detail_cache.get(row['external_id'])
+                    if cached_detail:row.update({key:cached_detail[key] for key in ['description','description_kind','detail_fetched_at']})
+                    native_rows[row['external_id']]=row
             if not enabled():
                 raise CollectionStopped('采集范围已变更或任务已取消；已读数据已保留')
             pending_new.update(self.store.ingest(sid,rows))
@@ -136,6 +163,9 @@ class Tasks:
                     completed.add(row['external_id'])
             checkpoint.update(job_ids=sorted(known_ids),new_ids=sorted(pending_new),completed_details=sorted(completed))
             self.store.save_checkpoint(run,sid,checkpoint)
+            if config.get('_native_search') and len(native_rows)>=20 and phase!='complete':
+                from .source_search import NativeBatchComplete
+                raise NativeBatchComplete(list(native_rows.values()))
         browser = None
         slot_acquired = False
         try:
@@ -174,9 +204,17 @@ class Tasks:
                 if source["login"] and not self.sessions.path(sid).exists():
                     raise AuthRequired("请先连接账号，再刷新该来源")
                 selected, keywords = config['companies'], config['collection_keywords']
-                cached=self.store.jobs({**config,'query':'','effective_query':'','city':'','favorite':False,'exclude_ignored':False,'only_new':False,'since':'','workflow_status':''})
-                detail_cache={j['external_id']:j for j in cached if j['source']==sid and j.get('description_kind')=='full' and j.get('detail_fetched_at') and (datetime.now(timezone.utc)-datetime.fromisoformat(j['detail_fetched_at'])).total_seconds()<config['interval_minutes']*60}
-                jobs = collect(page, source, selected, enabled, keywords=keywords, progress=lambda message,count:self.store.progress_run(run,sid,message,count),on_batch=publish,resume=resume,detail_cache=detail_cache)
+                from .retrieval import DETAIL_CACHE_TTL
+                cached=self.store.jobs({**config,'query':'','effective_query':'','city':'','education':'','experience':'','recruitment_type':'','recruitment_season':'','favorite':False,'exclude_ignored':False,'only_new':False,'since':'','workflow_status':''})
+                detail_cache={j['external_id']:j for j in cached if j['source']==sid and j.get('description_kind')=='full' and j.get('detail_fetched_at') and (datetime.now(timezone.utc)-datetime.fromisoformat(j['detail_fetched_at'])).total_seconds()<DETAIL_CACHE_TTL}
+                from .source_search import NativeBatchComplete
+                from .retrieval import InventoryLimitReached
+                try:
+                    jobs = collect(page, {**source,'_native_search':bool(config.get('_native_search')),'_inventory_search':bool(config.get('_inventory_search'))}, selected, enabled, keywords=keywords, progress=lambda message,count:self.store.progress_run(run,sid,message,count),on_batch=publish,resume=resume,detail_cache=detail_cache)
+                except NativeBatchComplete as completed_batch:jobs=completed_batch.rows
+                except InventoryLimitReached as limited:
+                    jobs=limited.rows
+                    inventory_total=limited.total
                 if not enabled():
                     raise CollectionStopped("来源或公司已取消，任务停止")
                 snapshots = self.store.directory / "snapshots" / sid
@@ -186,9 +224,17 @@ class Tasks:
                     check_auth(page, source)
                     self.sessions.save(sid, context.storage_state(indexed_db=True))
                 publish(jobs,'complete')
+                if config.get('_inventory_search'):
+                    with self.store.connect() as db:
+                        if inventory_complete:
+                            pending_new.update(self.store.ingest(sid,jobs,connection=db))
+                        self.searches.retrieval.record(source,jobs,inventory_complete,total=inventory_total,db=db)
                 terms = '公开列表；关键词仅选择待补充详情' if source['adapter']=='moka' and keywords else '公开列表；关键词在本地筛选' if source['adapter']=='didi' and keywords else '、'.join(keywords) if keywords else '默认列表'
                 full=sum(j.get('description_kind')=='full' for j in jobs)
                 message = f"已更新 {len(jobs)} 条职位，新增 {len(pending_new)} 条，完整详情 {full} 条；范围：{terms}；列表已渐进保存，未做全量下架判断"
+                if config.get('_native_search'):message+='；按需搜索最多读取20条，不代表官网全量结果'
+                if config.get('_inventory_search'):
+                    message=f'完整列表快照已更新，共 {len(jobs)} 条，完整详情 {full} 条；筛选在本地执行' if inventory_complete else f'规模探测读取 {len(jobs)} 条，未确认全量；转为动态检索，保留上次完整快照'
                 self.store.set_source(sid, "idle", message, success=True, scope=self.scope(source, selected, keywords))
                 self.store.finish_run(run, "success", message, len(jobs))
                 browser.close()
@@ -219,6 +265,14 @@ class Tasks:
             self.store.set_source(sid, "error", message)
             self.store.finish_run(run, "error", message, error_code=error_code)
         finally:
+            if not login:
+                try:
+                    with self.store.connect() as db:cache_status=db.execute('SELECT status FROM runs WHERE id=?',(run,)).fetchone()['status']
+                    self.searches.record(source,config,cache_status)
+                except Exception:
+                    # A cache write must not prevent releasing a browser or task slot.
+                    import logging
+                    logging.getLogger(__name__).warning('来源查询缓存写入失败：%s',sid)
             if slot_acquired:
                 self.browser_slots.release()
             with self.lock:
@@ -228,24 +282,8 @@ class Tasks:
                     self.store.set_source(sid, "needs_login", "已停止任务并删除本地会话")
 
     def refresh(self, stale_only=False):
-        states = self.store.sources()
         settings = self.store.settings()
-        queued = []
-        for source in SOURCES:
-            if not source["adapter"] or not self.enabled(source):
-                continue
-            state = states[source["id"]]
-            if state["status"] in {"needs_login", "waiting_login", "running"}:
-                continue
-            last = state["last_attempt"] if state["status"] == "error" else state["last_success"]
-            same_scope = state.get('scope_key') == self.scope(source, settings['companies'])
-            if stale_only and last and (same_scope or state['status'] == 'error'):
-                age = (datetime.now(timezone.utc) - datetime.fromisoformat(last)).total_seconds()
-                if age < settings["interval_minutes"] * 60:
-                    continue
-            if self.queue(source["id"]):
-                queued.append(source["id"])
-        return queued
+        return [task['source'] for task in self.searches.submit(settings,revalidate=not stale_only)['queued']]
 
     def schedule(self):
         def loop():

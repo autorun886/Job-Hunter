@@ -534,6 +534,12 @@ html:has(#job-dialog[open]) { overflow:hidden; }
 .location-city-group + .location-city-group { margin-top:22px; }
 #location-dialog .location-city-group h3 { margin:0 0 12px; font-size:13px; color:var(--muted); }
 .location-city-group>div { display:flex; flex-wrap:wrap; align-items:flex-start; gap:8px; }
+.location-region-heading { justify-content:space-between; align-items:center!important; margin-bottom:12px; }
+#location-dialog .location-region-heading h3 { margin:0; }
+.location-province { border:1px solid var(--line); border-radius:5px; padding:6px 10px; background:var(--bg); font-size:12px; }
+.location-province[aria-pressed=true] { background:var(--selected); border-color:var(--accent); }
+.location-option:disabled { cursor:default; opacity:.75; }
+#native-search-status { margin:8px 0; line-height:1.7; }
 .location-option { border:1px solid var(--line); border-radius:5px; background:var(--bg); padding:8px 12px; font-size:13px; }
 .location-option[aria-pressed=true] { border-color:var(--accent); }
 .location-option[aria-pressed=true]::after { content:' ✓'; }

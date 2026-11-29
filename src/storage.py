@@ -1,7 +1,7 @@
 import hashlib
 import json
 import sqlite3
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -133,9 +133,9 @@ class Store:
             if cursor.rowcount:
                 db.execute("UPDATE sources SET message=? WHERE id=? AND status='running'",(message[:500],source))
 
-    def ingest(self, source, jobs):
+    def ingest(self, source, jobs, connection=None):
         stamp, added = now(), []
-        with self.connect() as db:
+        with self.connect() if connection is None else nullcontext(connection) as db:
             for job in jobs:
                 identity = hashlib.sha256(f'{source}:{job["external_id"]}'.encode()).hexdigest()[:24]
                 existed = db.execute("SELECT 1 FROM jobs WHERE id=?", (identity,)).fetchone()
@@ -182,6 +182,10 @@ class Store:
             clauses.append('workflow_status=?');values.append(filters['workflow_status'])
         with self.connect() as db:
             rows = [dict(r) for r in db.execute(f"SELECT * FROM jobs WHERE {' AND '.join(clauses)} ORDER BY first_seen DESC, title", values)]
+            inventories={}
+            if not filters.get('favorite') and db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='source_inventory'").fetchone():
+                inventories={r['source']:set(json.loads(r['job_ids'])) for r in db.execute("SELECT source,job_ids FROM source_inventory WHERE mode='snapshot' AND snapshot_at IS NOT NULL")}
+        rows=[row for row in rows if row['source'] not in inventories or row['external_id'] in inventories[row['source']]]
         query, city = filters.get('effective_query',filters.get("query", "")).casefold(), filters.get("city", "")
         since=filters.get('since','')
         result=[]

@@ -146,16 +146,23 @@ def fetch(page,source,number,keyword,state):
 def collect(page,source,companies,check_enabled,keywords=(),progress=None,on_batch=None,resume=None,detail_cache=None):
     if resume and resume.get('listing_complete'):return list(resume.get('jobs',[]))
     jobs=[];seen=set();state={}
+    inventory_complete=False
     for keyword in keywords or ['']:
-        for number in range(1,11):
+        for number in range(1,101 if source.get('_inventory_search') else 11):
             if not check_enabled():raise CollectionStopped('采集已取消；已读取职位保留')
             rows,total=fetch(page,source,number,keyword,state)
+            if source.get('_inventory_search') and total is not None:
+                from ..retrieval import SNAPSHOT_LIMIT, InventoryLimitReached
+                if total>SNAPSHOT_LIMIT:raise InventoryLimitReached(jobs,total)
             batch=[]
             for job in rows:
                 if job['external_id'] in seen:continue
                 seen.add(job['external_id']);jobs.append(job);batch.append(job)
             if on_batch:on_batch(batch,'listing')
             if progress:progress(f'{source["name"]} 第 {number} 页，已读取 {len(jobs)} 条；'+(f'原站匹配 {total} 条，' if total is not None else '')+'每词最多10页',len(jobs))
-            if not rows or (total is not None and number*20>=total) or (total is None and len(rows)<20):break
+            if not rows or (total is not None and number*20>=total) or (total is None and len(rows)<20):
+                inventory_complete=total is not None and len(seen)==total
+                break
     if on_batch:on_batch(jobs,'listing_complete')
+    if source.get('_inventory_search') and inventory_complete and on_batch:on_batch(jobs,'snapshot_complete')
     return jobs

@@ -105,6 +105,9 @@ def make_handler(store, tasks, token, port, api_token=None):
             if not self.allowed_host():
                 return self.send_json({"error": "请使用本机地址访问"}, 403)
             path = urlsplit(self.path).path
+            if path=='/api/locations':
+                from .geography import LOCATION_GROUPS,PROVINCE_VALUES
+                return self.send_json({'groups':LOCATION_GROUPS,'province_values':PROVINCE_VALUES},conditional=True)
             if path == "/api/state":
                 states = store.sources()
                 with store.connect() as db:
@@ -114,6 +117,9 @@ def make_handler(store, tasks, token, port, api_token=None):
                     for run in runs:
                         run['request'] = json.loads(run.get('request') or '{}')
                 health=tasks.health.snapshot()
+                for source in SOURCES:
+                    states[source['id']]['retrieval_mode']=tasks.searches.retrieval.mode(source)
+                    states[source['id']]['inventory']=tasks.searches.retrieval.state(source['id'])
                 return self.send_json({"token": token, "company_sources": {c:automatic_sources([c]) for c in COMPANIES}, "reverse_rules": REVERSE_RULES, "revision": store.job_revision(), "groups": [{"name": name, "companies": names.split("|")} for name, names in GROUPS], "sources": [{**s, **states[s["id"]], "count": counts.get(s["id"], 0), "session_saved": tasks.sessions.path(s["id"]).exists(),"health":health[s["id"]]} for s in SOURCES], "settings": {**DEFAULTS, **store.settings()}, "total": total, "runs": runs,'plans':store.plans()}, conditional=True)
             if path.startswith('/api/sources/') or path=='/api/search-plans' or path.startswith('/api/jobs/') or path in {'/api/subscriptions','/api/notifications'}:
                 try:
@@ -179,11 +185,14 @@ def make_handler(store, tasks, token, port, api_token=None):
                     store.save_settings(settings)
                     return self.send_json({"settings": settings})
                 if path == "/api/search":
+                    remote=value.pop('remote_search',False)
+                    if type(remote) is not bool:raise ValueError('官网搜索开关应为布尔值')
                     filters = validate_filters(value)
                     result = searches.search(filters)
                     result['coverage'] = store.coverage(filters)
                     result['applied_filters']=portable_filters(filters)
-                    result["queued"] = tasks.refresh(stale_only=True) if filters["auto_refresh"] and not filters.get("favorite") else []
+                    result['native_search']=tasks.searches.submit(filters) if remote and not filters.get('favorite') else None
+                    result['queued']=[item['source'] for item in result['native_search']['queued']] if result['native_search'] else []
                     return self.send_json(result)
                 if path.startswith(('/api/search-plans','/api/jobs/','/api/collections/')):
                     payload,status=external.post(path.replace('/api/','/api/v1/',1),value)
@@ -198,8 +207,12 @@ def make_handler(store, tasks, token, port, api_token=None):
                     return self.send_json({"ok": True})
                 if path == "/api/refresh":
                     sid = value.get("source")
-                    queued = [sid] if sid and tasks.queue(sid) else [] if sid else tasks.refresh()
-                    return self.send_json({"queued": queued})
+                    settings=validate_filters(value.get('filters',store.settings()))
+                    if sid:
+                        if sid not in settings['sources']:raise ValueError('该网站未启用')
+                        settings['sources']=[sid]
+                    native=tasks.searches.submit(settings,revalidate=True)
+                    return self.send_json({'queued':[item['source'] for item in native['queued']],'native_search':native})
                 if path in {"/api/login", "/api/login/complete", "/api/disconnect"}:
                     sid = value.get("source")
                     if sid not in [s["id"] for s in SOURCES]:

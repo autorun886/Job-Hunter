@@ -77,6 +77,5 @@ def normalize_city(value):
 
 
 def city_matches(location, query):
-    cities=[normalize_city(c) for c in re.split(r'[,，、;；\s]+',query) if c.strip()]
-    location=location.casefold()
-    return not cities or any(city in location for city in cities)
+    from .geography import matches
+    return matches(location,query)

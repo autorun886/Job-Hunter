@@ -34,9 +34,14 @@ def collect(page, source, companies, check_enabled, keywords=(), progress=None, 
             department = department.replace(city, "")
         jobs.append({"external_id": item["url"].split("#/job/")[-1], "company": "DeepSeek", "title": item["title"], "description": "",'description_kind':'listing', "department": department.strip(), "location": " ".join(c for c in ["北京市", "杭州市", "乌兰察布市"] if c in metadata), "url": item["url"]})
     publish(jobs,'listing_complete')
+    if source.get('_inventory_search'):
+        # A visible pagination control means this DOM list is not a full inventory.
+        if not page.locator('button[aria-label="Next Page"], [class*="pagination"], [class*="Pagination"]').count():
+            publish(jobs,'snapshot_complete')
     # Follow each observed link to make description regex useful, without submitting applications.
     report(f'已读取 {len(jobs)} 条列表，正在补充详情')
-    for index,job in enumerate(jobs):
+    candidates=[job for job in jobs if job.get('description_kind')!='full'][:20] if source.get('_inventory_search') else jobs
+    for index,job in enumerate(candidates):
         if not check_enabled():
             raise CollectionStopped("来源或公司已取消，任务停止")
         cached=detail_cache.get(job['external_id'])

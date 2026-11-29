@@ -28,6 +28,8 @@ def main():
         ])
         store.ingest('tencent',[{'external_id':'similar-fixture','company':'腾讯','title':'测试数据 · Python 大模型研究员','location':'深圳','education':'本科','description':'测试数据，不是真实招聘。Python 大模型训练与平台研发。任职要求：Python、大模型、算法研究。','url':'https://example.test/similar'}])
         tasks = Tasks(store)
+        # Browser fixtures verify UI behavior without accessing real recruitment sites.
+        tasks.searches.submit=lambda filters,**kwargs:{'query':filters.get('query',''),'keyword':filters.get('query',''),'queued':[],'reused':[],'cached':[],'cooldown':[],'skipped':[]}
         server = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(store, tasks, "test", 0))
         port = server.server_address[1]
         server.RequestHandlerClass = make_handler(store, tasks, "test", port)
@@ -53,6 +55,19 @@ def main():
                 assert page.locator('#query').get_attribute('autocomplete')=='off'
                 assert '例如' not in page.locator('#query').get_attribute('placeholder')
                 assert page.locator('#city-options').count()==0
+                page.locator('#choose-city').click()
+                page.locator('#location-search').fill('浙江')
+                page.locator('#location-cities [data-location="杭州"]').click()
+                page.locator('#location-cities [data-location="浙江省"]').click()
+                assert page.locator('#location-selected [data-location="浙江省"]').count()==1
+                assert page.locator('#location-selected [data-location="杭州"]').count()==0
+                assert page.locator('#location-cities [data-location="杭州"]').is_disabled()
+                page.screenshot(path=str(artifacts/'province-desktop.png'))
+                page.locator('#apply-locations').click()
+                page.wait_for_function("() => document.querySelectorAll('.job-row').length===1 && !document.querySelector('#search-submit').disabled")
+                assert page.locator('#city').input_value()=='浙江省'
+                page.locator('#reset-filters').click()
+                page.wait_for_function("() => document.querySelectorAll('.job-row').length===2 && !document.querySelector('#search-submit').disabled")
                 page.locator('#choose-city').click()
                 page.locator('#location-search').fill('广东')
                 assert page.locator('#location-cities [data-location="深圳"]').count()==1
@@ -142,13 +157,9 @@ def main():
                 assert page.locator('#collect-search').count()==0
                 page.route('**/api/refresh',lambda route:route.fulfill(status=200,content_type='application/json',body='{"queued":[]}'))
                 page.locator('#query').fill('Python')
-                page.locator('#update-mode').select_option('query')
                 page.locator('#refresh').click()
                 page.wait_for_function("() => !document.querySelector('#refresh').disabled")
-                assert store.settings()['collection_keywords']==['Python']
-                page.locator('#update-mode').select_option('default')
-                page.locator('#refresh').click()
-                page.wait_for_function("() => !document.querySelector('#refresh').disabled")
+                assert page.locator('#update-mode').count()==0
                 assert store.settings()['collection_keywords']==[]
                 page.unroute('**/api/refresh')
                 for _ in range(2):

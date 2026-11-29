@@ -9,7 +9,9 @@ def source_readiness(store, tasks):
         latest = {r['source']:dict(r) for r in db.execute('SELECT source,id,error_code,status FROM runs WHERE id IN (SELECT max(id) FROM runs GROUP BY source)')}
     rows=[]
     for source in SOURCES:
-        row={**source,**states[source['id']]}
+        row={**source,**states[source['id']],
+             'retrieval_mode':tasks.searches.retrieval.mode(source),
+             'inventory':tasks.searches.retrieval.state(source['id'])}
         saved=tasks.sessions.path(source['id']).exists()
         last=latest.get(source['id'],{})
         if not source['adapter']:

@@ -15,43 +15,7 @@ companyMedia.addEventListener('change',()=>{if(state)renderCompanies();});
 const industryNames=['AI 与大模型','互联网大厂','电商与生活','游戏','内容与媒体','金融科技','云与企业服务','手机与硬件','汽车与机器人','教育与服务'];
 const noteDrafts=new Map();
 // City suggestions are local and optional; arbitrary location text remains supported.
-const locationGroups={
-  "北京":["北京"],
-  "天津":["天津"],
-  "上海":["上海"],
-  "重庆":["重庆"],
-  "河北":["石家庄","唐山","秦皇岛","邯郸","邢台","保定","张家口","承德","沧州","廊坊","衡水"],
-  "山西":["太原","大同","阳泉","长治","晋城","朔州","晋中","运城","忻州","临汾","吕梁"],
-  "内蒙古":["呼和浩特","包头","乌海","赤峰","通辽","鄂尔多斯","呼伦贝尔","巴彦淖尔","乌兰察布","兴安盟","锡林郭勒盟","阿拉善盟"],
-  "辽宁":["沈阳","大连","鞍山","抚顺","本溪","丹东","锦州","营口","阜新","辽阳","盘锦","铁岭","朝阳","葫芦岛"],
-  "吉林":["长春","吉林","四平","辽源","通化","白山","松原","白城","延边"],
-  "黑龙江":["哈尔滨","齐齐哈尔","鸡西","鹤岗","双鸭山","大庆","伊春","佳木斯","七台河","牡丹江","黑河","绥化","大兴安岭"],
-  "江苏":["南京","无锡","徐州","常州","苏州","南通","连云港","淮安","盐城","扬州","镇江","泰州","宿迁"],
-  "浙江":["杭州","宁波","温州","嘉兴","湖州","绍兴","金华","衢州","舟山","台州","丽水"],
-  "安徽":["合肥","芜湖","蚌埠","淮南","马鞍山","淮北","铜陵","安庆","黄山","滁州","阜阳","宿州","六安","亳州","池州","宣城"],
-  "福建":["福州","厦门","莆田","三明","泉州","漳州","南平","龙岩","宁德"],
-  "江西":["南昌","景德镇","萍乡","九江","新余","鹰潭","赣州","吉安","宜春","抚州","上饶"],
-  "山东":["济南","青岛","淄博","枣庄","东营","烟台","潍坊","济宁","泰安","威海","日照","临沂","德州","聊城","滨州","菏泽"],
-  "河南":["郑州","开封","洛阳","平顶山","安阳","鹤壁","新乡","焦作","濮阳","许昌","漯河","三门峡","南阳","商丘","信阳","周口","驻马店","济源"],
-  "湖北":["武汉","黄石","十堰","宜昌","襄阳","鄂州","荆门","孝感","荆州","黄冈","咸宁","随州","恩施","仙桃","潜江","天门","神农架"],
-  "湖南":["长沙","株洲","湘潭","衡阳","邵阳","岳阳","常德","张家界","益阳","郴州","永州","怀化","娄底","湘西"],
-  "广东":["广州","深圳","珠海","汕头","佛山","韶关","河源","梅州","惠州","汕尾","东莞","中山","江门","阳江","湛江","茂名","肇庆","清远","潮州","揭阳","云浮"],
-  "广西":["南宁","柳州","桂林","梧州","北海","防城港","钦州","贵港","玉林","百色","贺州","河池","来宾","崇左"],
-  "海南":["海口","三亚","三沙","儋州","五指山","琼海","文昌","万宁","东方","定安","屯昌","澄迈","临高","白沙","昌江","乐东","陵水","保亭","琼中"],
-  "四川":["成都","自贡","攀枝花","泸州","德阳","绵阳","广元","遂宁","内江","乐山","南充","眉山","宜宾","广安","达州","雅安","巴中","资阳","阿坝","甘孜","凉山"],
-  "贵州":["贵阳","六盘水","遵义","安顺","毕节","铜仁","黔西南","黔东南","黔南"],
-  "云南":["昆明","曲靖","玉溪","保山","昭通","丽江","普洱","临沧","楚雄","红河","文山","西双版纳","大理","德宏","怒江","迪庆"],
-  "西藏":["拉萨","日喀则","昌都","林芝","山南","那曲","阿里"],
-  "陕西":["西安","铜川","宝鸡","咸阳","渭南","延安","汉中","榆林","安康","商洛"],
-  "甘肃":["兰州","嘉峪关","金昌","白银","天水","武威","张掖","平凉","酒泉","庆阳","定西","陇南","临夏","甘南"],
-  "青海":["西宁","海东","海北","黄南","海南藏族自治州","果洛","玉树","海西"],
-  "宁夏":["银川","石嘴山","吴忠","固原","中卫"],
-  "新疆":["乌鲁木齐","克拉玛依","吐鲁番","哈密","昌吉","博尔塔拉","巴音郭楞","阿克苏","克孜勒苏","喀什","和田","伊犁","塔城","阿勒泰","石河子","阿拉尔","图木舒克","五家渠","北屯","铁门关","双河","可克达拉","昆玉","胡杨河","新星","白杨"],
-  "香港":["香港"],
-  "澳门":["澳门"],
-  "台湾":["台北","新北","桃园","台中","台南","高雄","基隆","新竹","嘉义","宜兰","苗栗","彰化","南投","云林","屏东","台东","花莲","澎湖","金门","连江"],
-  "海外与远程":["远程","新加坡","东京","大阪","首尔","伦敦","巴黎","柏林","都柏林","阿姆斯特丹","纽约","西雅图","旧金山","洛杉矶","波士顿","奥斯汀","多伦多","温哥华","悉尼","墨尔本","迪拜","班加罗尔","雅加达","吉隆坡","曼谷","胡志明市","河内","马尼拉","圣保罗","墨西哥城"],
-};
+let locationGroups={},locationProvinceValues={};
 const workflowLabels={new:'未处理',researching:'待研究',applied:'已投递',interviewing:'面试中',closed:'已结束'};
 
 function notify(message) {
@@ -62,15 +26,18 @@ const popularLocations=['北京','上海','深圳','广州','杭州','成都','�
 let locationRegion='常用城市',locationDraft=new Set();
 const splitLocations=value=>value.split(/[,，、;；\s]+/).map(s=>s.trim()).filter(Boolean);
 function renderLocations(){
+  const navScroll=$('location-regions').scrollTop,cityScroll=$('location-cities').scrollTop;
   const query=$('location-search').value.trim().toLocaleLowerCase();
   $('location-regions').innerHTML=['常用城市',...Object.keys(locationGroups)].map(region=>`<button type="button" class="location-region" data-location-region="${escapeHTML(region)}" aria-pressed="${!query&&region===locationRegion}">${escapeHTML(region)}</button>`).join('');
   const groups=query?Object.entries(locationGroups).map(([region,cities])=>[region,cities.filter(city=>(city+' '+region).toLocaleLowerCase().includes(query))]).filter(([,cities])=>cities.length):[[locationRegion,locationRegion==='常用城市'?popularLocations:locationGroups[locationRegion]]];
-  $('location-cities').innerHTML=groups.length?groups.map(([region,cities])=>`<section class="location-city-group"><h3>${escapeHTML(region)}</h3><div>${cities.map(city=>`<button type="button" class="location-option" data-location="${escapeHTML(city)}" aria-pressed="${locationDraft.has(city)}">${escapeHTML(city)}</button>`).join('')}</div></section>`).join(''):'<p class="muted">没有找到该地点，可关闭后在工作地点输入框直接填写。</p>';
+  const covered=city=>Object.entries(locationProvinceValues).some(([region,value])=>locationDraft.has(value)&&locationGroups[region].length>1&&locationGroups[region].includes(city));
+  $('location-cities').innerHTML=groups.length?groups.map(([region,cities])=>`<section class="location-city-group"><div class="location-region-heading"><h3>${escapeHTML(region)}</h3>${locationProvinceValues[region]&&locationGroups[region].length>1?`<button type="button" class="location-province" data-location="${escapeHTML(locationProvinceValues[region])}" aria-pressed="${locationDraft.has(locationProvinceValues[region])}">${locationDraft.has(locationProvinceValues[region])?'取消整省选择':'选择整个'+escapeHTML(region)}</button>`:''}</div><div>${cities.map(city=>`<button type="button" class="location-option" data-location="${escapeHTML(city)}" aria-pressed="${locationDraft.has(city)||covered(city)}" ${covered(city)?'disabled title="已包含在整省范围内，取消整省选择后可单选城市"':''}>${escapeHTML(city)}</button>`).join('')}</div></section>`).join(''):'<p class="muted">没有找到该地点，可关闭后在工作地点输入框直接填写。</p>';
+  $('location-regions').scrollTop=navScroll;$('location-cities').scrollTop=cityScroll;
   $('location-selected').innerHTML=locationDraft.size?[...locationDraft].map(city=>`<button class="selected-company" type="button" data-location="${escapeHTML(city)}" aria-label="移除地点 ${escapeHTML(city)}">${escapeHTML(city)} <span aria-hidden="true">×</span></button>`).join(''):'<span class="muted">当前不限地点</span>';
   $('location-count').textContent=locationDraft.size?`已选 ${locationDraft.size} 个地点`:'不限工作地点';
 }
 $('choose-city').onclick=()=>{
-  locationDraft=new Set(splitLocations($('city').value));locationRegion='常用城市';$('location-search').value='';
+  locationDraft=new Set(splitLocations($('city').value).map(value=>locationGroups[value]?.length>1&&locationProvinceValues[value]?locationProvinceValues[value]:value));locationRegion='常用城市';$('location-search').value='';
   renderLocations();$('location-dialog').showModal();$('location-search').focus();
 };
 $('close-locations').onclick=()=>$('location-dialog').close();
@@ -81,15 +48,17 @@ $('location-dialog').addEventListener('click',event=>{
   if(region){locationRegion=region.dataset.locationRegion;$('location-search').value='';renderLocations();$('location-cities').scrollTop=0;[...$('location-regions').children].find(button=>button.dataset.locationRegion===locationRegion)?.focus();return;}
   const button=event.target.closest('[data-location]');
   if(!button)return;
-  const city=button.dataset.location;
-  if(locationDraft.has(city))locationDraft.delete(city);else locationDraft.add(city);
-  // Update selection without replacing the focused city button.
-  $('location-dialog').querySelectorAll('[data-location]').forEach(el=>{if(el.hasAttribute('aria-pressed'))el.setAttribute('aria-pressed',String(locationDraft.has(el.dataset.location)));});
-  const focusSelected=button.closest('#location-selected');
-  const selection=$('location-selected');
-  selection.innerHTML=locationDraft.size?[...locationDraft].map(value=>`<button class="selected-company" type="button" data-location="${escapeHTML(value)}" aria-label="移除地点 ${escapeHTML(value)}">${escapeHTML(value)} <span aria-hidden="true">×</span></button>`).join(''):'<span class="muted">当前不限地点</span>';
-  $('location-count').textContent=locationDraft.size?`已选 ${locationDraft.size} 个地点`:'不限工作地点';
-  if(focusSelected)(selection.querySelector('button')||$('clear-locations')).focus();
+  const city=button.dataset.location,fromSelection=button.closest('#location-selected');
+  if(locationDraft.has(city))locationDraft.delete(city);
+  else{
+    locationDraft.add(city);
+    const province=Object.entries(locationProvinceValues).find(([region,value])=>value===city&&locationGroups[region].length>1);
+    if(province)locationGroups[province[0]].forEach(value=>locationDraft.delete(value));
+  }
+  renderLocations();
+  if(fromSelection)($('location-selected').querySelector('button')||$('clear-locations')).focus();
+  else [...$('location-cities').querySelectorAll('[data-location]')].find(element=>element.dataset.location===city)?.focus({preventScroll:true});
+
 });
 $('apply-locations').onclick=async()=>{
   const value=[...locationDraft].join('、');
@@ -276,7 +245,23 @@ function renderCoverage() {
   const expanded=$('coverage').querySelector('details')?.open||false;
   $('coverage').innerHTML=`<details ${expanded?'open':''}><summary>本地 ${count} 个职位 · ${sources.length} 个网站${sources.some(s=>s.status==='running')?' · 采集中':sources.some(s=>['error','needs_login'].includes(s.status))?' · 有网站需处理':''}</summary><div class="coverage-details">${sources.map(s=>`<p><span class="status ${s.status}">${escapeHTML(s.name)} · ${s.adapter?statuses[s.status]:'待接入'}</span> ${escapeHTML(s.message||'尚未完成首轮采集')}</p>`).join('')}${uncovered.length?`<p>所选 ${uncovered.length} 家公司尚无可用招聘网站：${escapeHTML(uncovered.slice(0,5).join('、'))}${uncovered.length>5?'等':''}。</p>`:''}${result.coverage?.missing_description?`<p>${result.coverage.missing_description} 条职位缺少描述，描述规则可能漏掉这些职位。</p>`:''}</div></details>`;
 }
-async function search({save=true,filtersOverride=null}={}) {
+let lastNativeSearch=null;
+function renderNativeSearch(){
+  const node=$('native-search-status'),value=lastNativeSearch;
+  if(!value||view!=='search'){node.hidden=true;return;}
+  const active=[...value.queued,...value.reused].filter(task=>state.sources.some(source=>source.id===task.source&&source.status==='running')).length;
+  const parts=[active?`${active} 个网站正在使用官网搜索，结果会自动补充`:'已显示本地结果'];
+  if(value.cached.length)parts.push(`${value.cached.length} 个网站复用快照或查询缓存`);
+  const snapshots=Object.values(value.strategies||{}).filter(mode=>mode==='snapshot'||mode==='probe').length;
+  if(snapshots)parts.push(`${snapshots} 个官网使用或建立全量列表快照`);
+  if(value.cooldown.length)parts.push(`${value.cooldown.length} 个网站正在冷却或执行其他任务`);
+  const localOnly=value.skipped.filter(item=>item.reason==='NATIVE_SEARCH_UNVERIFIED').length;
+  if(localOnly)parts.push(`${localOnly} 个网站仅搜索本地数据，未扫描全量列表`);
+  const needLogin=value.skipped.filter(item=>item.reason==='AUTH_REQUIRED').length;
+  if(needLogin)parts.push(`${needLogin} 个平台需要登录`);
+  node.textContent=parts.join(' · ');node.hidden=false;
+}
+async function search({save=true,filtersOverride=null,online=false}={}) {
   const sequence=++searchSequence;
   searchController?.abort();
   const controller=searchController=new AbortController();
@@ -288,10 +273,10 @@ async function search({save=true,filtersOverride=null}={}) {
     const filters=filtersOverride||currentFilters();
     if (save&&view!=='favorites') await saveSettings(filters);
     if(sequence!==searchSequence)return;
-    const next=await api('search',filters,controller.signal);
+    const next=await api('search',{...filters,remote_search:online},controller.signal);
     if (sequence!==searchSequence) return;
     result=next;lastAppliedFilters=structuredClone(filters);if(view==='search')discoveryApplied=structuredClone(filters);visibleLimit=50;renderResults();updateFilterStatus();
-    if(next.queued.length){notify('已显示本地结果，正在后台更新过期来源'); await loadState();}
+    if(next.native_search){lastNativeSearch=next.native_search;renderNativeSearch();}if(next.queued.length){await loadState();}
   } catch(error){if(sequence===searchSequence && error.name!=='AbortError') showError(error.message);}
   finally{if(sequence===searchSequence){$('search-submit').disabled=false;$('search-submit').textContent='搜索职位';$('save-plan').disabled=false;$('update-plan').disabled=!selectedPlanId;$('results').setAttribute('aria-busy','false');}}
 }
@@ -307,6 +292,13 @@ function sourceHealthMarkup(source){
   const h=!source.adapter?{status:'unsupported',message:'适配器尚未接入'}:source.health||{status:'unchecked',message:'尚未检查'};
   return `<details class="source-health-detail"><summary><span class="health-badge ${h.status}">${healthLabels[h.status]||'未检查'}</span>${h.stale?' <span class="muted">结果已过期</span>':''}<span class="muted">健康检查详情</span></summary><p>${escapeHTML(h.message)}</p><p class="muted">${h.checked_at?'上次检查 '+date(h.checked_at):'尚无检查记录'}${h.duration_ms!==undefined?' · '+(h.duration_ms/1000).toFixed(1)+' 秒':''}${h.sample_size?' · 验证 '+h.sample_size+' 条样本':''}</p></details>`;
 }
+function retrievalMarkup(source){
+  if(!source.adapter)return '';
+  const inventory=source.inventory,mode=source.retrieval_mode;
+  if(mode==='snapshot'&&inventory)return `<p class="muted">全量列表快照 · ${inventory.observed_count} 个职位 · ${inventory.full_details} 条完整详情 · 更新于 ${date(inventory.snapshot_at)}。关键词、正则与求职条件在本地筛选。</p>`;
+  if(mode==='probe')return '<p class="muted">待判断规模 · 首次搜索将探测完整列表；不超过 1,000 个职位时建立本地快照。</p>';
+  return `<p class="muted">动态检索 · ${source.native_search?'使用官网关键词搜索，再在本地筛选；每次最多读取20条。':'官网关键词检索尚未验证，当前仅筛选已保存数据。'}${inventory?` 最近规模探测：${inventory.observed_count} 条${inventory.snapshot_at?'，保留历史完整快照':''}。`:''}</p>`;
+}
 function renderSources() {
   const checked=state.sources.filter(s=>s.health?.checked_at),active=state.sources.filter(s=>['queued','checking'].includes(s.health?.status));
   const abnormal=checked.filter(s=>s.health.stale||s.health.status!=='healthy');
@@ -315,7 +307,7 @@ function renderSources() {
   const renderSource=s=>{
     const platform=!s.companies.length, paused=(settings.disabled_sources||[]).includes(s.id);
     const enabled=platform?(settings.platform_sources||[]).includes(s.id):!paused;
-    return `<article class="source-row"><div class="source-info"><h3>${escapeHTML(s.name)}<span class="status ${s.status}">${s.adapter?statuses[s.status]:'待接入'}</span></h3><p class="muted">${s.login?'账号会话 · '+(s.session_saved?'已加密保存':'尚未登录'):'公开招聘官网 · 选择公司后自动关联'} · 已保存 ${s.count} 个职位</p><p class="muted">${escapeHTML(s.message||(!s.adapter?'该网站正在等待接入。':platform?'连接账号后，可补充所选公司的职位。':paused?'已暂停使用此官网。':'在发现职位中选择对应公司即可使用。'))}</p>${sourceHealthMarkup(s)}<a href="${safeLink(s.url)}" target="_blank" rel="noopener noreferrer">打开网站 ↗</a></div><div class="source-actions"><button class="outline" data-check-source="${s.id}" ${!s.adapter||['queued','checking'].includes(s.health?.status)||['running','waiting_login'].includes(s.status)?'disabled':''}>检查健康</button><button class="outline" data-source="${s.id}" aria-pressed="${enabled}" ${s.adapter?'':'disabled'}>${!s.adapter?'待接入':platform?(enabled?'停用平台':'使用平台'):(paused?'恢复使用':'暂停网站')}</button>${s.login&&s.adapter?`<button class="outline" data-action="${s.status==='waiting_login'?'complete':'login'}" data-id="${s.id}">${s.status==='waiting_login'?'完成登录':s.session_saved?'重新登录':'连接账号'}</button>`:''}${s.session_saved||s.status==='waiting_login'?`<button class="outline" data-action="disconnect" data-id="${s.id}">断开连接</button>`:''}<button class="outline" data-action="refresh" data-id="${s.id}" ${!s.adapter||!settings.sources.includes(s.id)||['running','waiting_login','needs_login'].includes(s.status)?'disabled':''}>更新此网站</button></div></article>`;
+    return `<article class="source-row"><div class="source-info"><h3>${escapeHTML(s.name)}<span class="status ${s.status}">${s.adapter?statuses[s.status]:'待接入'}</span></h3><p class="muted">${s.login?'账号会话 · '+(s.session_saved?'已加密保存':'尚未登录'):'公开招聘官网 · 选择公司后自动关联'} · 已保存 ${s.count} 个职位</p><p class="muted">${escapeHTML(s.message||(!s.adapter?'该网站正在等待接入。':platform?'连接账号后，可补充所选公司的职位。':paused?'已暂停使用此官网。':'在发现职位中选择对应公司即可使用。'))}</p>${retrievalMarkup(s)}${sourceHealthMarkup(s)}<a href="${safeLink(s.url)}" target="_blank" rel="noopener noreferrer">打开网站 ↗</a></div><div class="source-actions"><button class="outline" data-check-source="${s.id}" ${!s.adapter||['queued','checking'].includes(s.health?.status)||['running','waiting_login'].includes(s.status)?'disabled':''}>检查健康</button><button class="outline" data-source="${s.id}" aria-pressed="${enabled}" ${s.adapter?'':'disabled'}>${!s.adapter?'待接入':platform?(enabled?'停用平台':'使用平台'):(paused?'恢复使用':'暂停网站')}</button>${s.login&&s.adapter?`<button class="outline" data-action="${s.status==='waiting_login'?'complete':'login'}" data-id="${s.id}">${s.status==='waiting_login'?'完成登录':s.session_saved?'重新登录':'连接账号'}</button>`:''}${s.session_saved||s.status==='waiting_login'?`<button class="outline" data-action="disconnect" data-id="${s.id}">断开连接</button>`:''}<button class="outline" data-action="refresh" data-id="${s.id}" ${!s.adapter||!settings.sources.includes(s.id)||['running','waiting_login','needs_login'].includes(s.status)?'disabled':''}>更新此网站</button></div></article>`;
   };
   const groups=[
     {id:'login',title:'需要登录的平台',description:'首次使用请连接账号；登录状态会保存在本机，失效后可重新登录。',sources:state.sources.filter(s=>s.login)},
@@ -365,7 +357,7 @@ async function loadState() {
   else if(JSON.stringify(previous.runs)!==JSON.stringify(next.runs))renderSources();
   if(!previous||JSON.stringify(previous.plans)!==JSON.stringify(next.plans))renderPlans();
   schedulePoll();
-  renderCoverage();
+  renderCoverage();renderNativeSearch();
   return changed;
 }
 async function changeView(next) {
@@ -449,7 +441,7 @@ document.addEventListener('click',async event=>{
     if(button.dataset.job)return openDetail(button.dataset.job);
     if(button.dataset.taskAction){button.disabled=true;await api('collections/'+button.dataset.taskId+'/'+button.dataset.taskAction,{});notify(button.dataset.taskAction==='cancel'?'已请求取消；当前页面处理结束后停止':'已提交续跑任务');await loadState();return;}
     if(button.dataset.favorite){const job=[...result.jobs,...result.rejected].find(j=>j.id===button.dataset.favorite);await api('favorite',{id:job.id,favorite:!job.favorite});job.favorite=!job.favorite;if(view==='favorites')await search({save:false});else renderResults();return;}
-    if(button.dataset.action){const action=button.dataset.action;button.disabled=true;const path={login:'login',complete:'login/complete',disconnect:'disconnect',refresh:'refresh'}[action];if(action==='login'){const id=button.dataset.id;settings.source_mode='auto';settings.disabled_sources=(settings.disabled_sources||[]).filter(x=>x!==id);if(!state.sources.find(s=>s.id===id).companies.length)settings.platform_sources=[...new Set([...(settings.platform_sources||[]),id])];syncSources();await saveSettings({...settings});}if(action==='refresh')await saveSettings({...settings,collection_keywords:updateKeywords()});const response=await api(path,{source:button.dataset.id});notify(action==='complete'?'正在核验会话':action==='disconnect'?'正在断开并删除会话':response.queued===false?'该来源已有任务':action==='refresh'&&!response.queued.length?'该来源未启用或未选对应公司':'任务已提交');await loadState();return;}
+    if(button.dataset.action){const action=button.dataset.action;button.disabled=true;const path={login:'login',complete:'login/complete',disconnect:'disconnect',refresh:'refresh'}[action];if(action==='login'){const id=button.dataset.id;settings.source_mode='auto';settings.disabled_sources=(settings.disabled_sources||[]).filter(x=>x!==id);if(!state.sources.find(s=>s.id===id).companies.length)settings.platform_sources=[...new Set([...(settings.platform_sources||[]),id])];syncSources();await saveSettings({...settings});}const response=await api(path,{source:button.dataset.id,...(action==='refresh'?{filters:lastAppliedFilters||settings}:{})});notify(action==='complete'?'正在核验会话':action==='disconnect'?'正在断开并删除会话':response.queued===false?'该来源已有任务':action==='refresh'&&!response.queued.length?'该来源未启用或未选对应公司':'任务已提交');await loadState();return;}
   }catch(error){showError(error.message);button.disabled=false;}
 });
 $('company-search').oninput=()=>{companyCategory='all';renderCompanies();};
@@ -460,7 +452,7 @@ $('check-all-sources').onclick=async()=>{try{$('check-all-sources').disabled=tru
 $('use-recommended-sources').onclick=async()=>{settings.source_mode='auto';settings.disabled_sources=[];syncSources();renderChannels();renderSources();await saveSettings({...settings});notify('已恢复自动关联官网');};
 $('all-companies').onclick=async()=>{settings.companies=[...new Set(state.groups.flatMap(g=>g.companies).filter(c=>companyWebsites(c).length))];settings.source_mode='auto';renderCompanies();renderChannels();await applyImmediate(['companies','sources','source_mode','disabled_sources','platform_sources']);};
 $('clear-companies').onclick=async()=>{settings.companies=[];settings.source_mode='auto';renderCompanies();renderChannels();await applyImmediate(['companies','sources','source_mode','disabled_sources','platform_sources']);};
-$('search-form').onsubmit=event=>{event.preventDefault();search();};
+$('search-form').onsubmit=event=>{event.preventDefault();search({online:true});};
 $('favorites-form').onsubmit=event=>{event.preventDefault();search({save:false});};
 $('favorites-sort').onchange=()=>search({save:false});
 $('add-rule').onclick=()=>{addRule();$('rules').lastElementChild?.querySelector('[data-terms]').focus();updateFilterStatus();};
@@ -470,24 +462,14 @@ $('close-detail').onclick=()=>{cacheNoteDraft();$('job-dialog').close();};
 $('detail-back').onclick=()=>{const id=detailHistory.pop();if(id)openDetail(id).catch(error=>showError(error.message));};
 $('job-dialog').addEventListener('close',()=>{detailSequence++;});
 $('jump-similar').onclick=()=>document.querySelector('.similar-panel').scrollIntoView({block:'start'});
-function updateKeywords(){
-  if($('update-mode').value!=='query')return [];
-  const keyword=$('query').value.trim();
-  if(!keyword)throw new Error('请先输入要更新的搜索关键词');
-  if(keyword.length>60)throw new Error('官网更新关键词最多60字符');
-  return [['逆向岗','逆向岗位','逆向工程师','逆向工程岗位'].includes(keyword)?'逆向':keyword];
-}
 let collectionSubmitting=false;
-function setCollectionSubmitting(busy){collectionSubmitting=busy;$('refresh').disabled=busy;$('refresh').textContent=busy?'正在提交…':'↻ 更新职位';}
+function setCollectionSubmitting(busy){collectionSubmitting=busy;$('refresh').disabled=busy;$('refresh').textContent=busy?'正在提交…':'↻ 刷新结果';}
 $('refresh').onclick=async()=>{
   if(collectionSubmitting)return;
-  const keyword=$('query').value.trim(),targeted=$('update-mode').value==='query';
-  if(targeted&&!keyword){$('query').focus();return notify('请先输入要更新的搜索关键词');}
-  if(targeted&&keyword.length>60)return showError('官网更新关键词最多60字符');
   showError('');setCollectionSubmitting(true);
   try{
-    await saveSettings({...settings,collection_keywords:updateKeywords()});
-    const response=await api('refresh',{});
+    const response=await api('refresh',{filters:lastAppliedFilters||settings});
+    lastNativeSearch=response.native_search||null;renderNativeSearch();
     notify(response.queued.length?`已提交 ${response.queued.length} 个网站更新`:'网站可能正在更新、未连接账号或尚未启用，请在网站与账号查看');
     await loadState();
   }catch(error){showError(error.message);}finally{setCollectionSubmitting(false);}
@@ -545,7 +527,7 @@ $('detail-note').addEventListener('input',cacheNoteDraft);
 $('detail-workflow').addEventListener('change',cacheNoteDraft);
 $('job-dialog').addEventListener('cancel',cacheNoteDraft);
 window.addEventListener('beforeunload',event=>{if(noteDrafts.size){event.preventDefault();event.returnValue='';}});
-document.addEventListener('keydown',event=>{if((event.ctrlKey||event.metaKey)&&event.key==='Enter'&&event.target.closest('#search-form,.filters-panel')){event.preventDefault();search();}});
+document.addEventListener('keydown',event=>{if((event.ctrlKey||event.metaKey)&&event.key==='Enter'&&event.target.closest('#search-form,.filters-panel')){event.preventDefault();search({online:true});}});
 $('save-job-state').onclick=async()=>{
   if(!detailJob)return;
   try{const saved=await api('jobs/'+detailJob.id+'/state',{workflow_status:$('detail-workflow').value,note:$('detail-note').value});detailJob={...detailJob,...saved.job};noteDrafts.delete(String(detailJob.id));$('note-draft-status').hidden=true;notify('处理记录已保存');if(lastAppliedFilters)await search({save:false,filtersOverride:lastAppliedFilters});}catch(e){showError(e.message);}
@@ -571,5 +553,5 @@ async function poll() {
   finally{polling=false;schedulePoll();}
 }
 document.addEventListener('visibilitychange',()=>{clearTimeout(pollTimer);if(!document.hidden)poll();});
-async function boot(){try{await loadState();settings=searchForUI(state.settings);const migrated=settings.source_ui_version!==1;if(migrated){settings.source_mode='auto';settings.source_ui_version=1;settings.platform_sources=state.sources.filter(s=>!s.companies.length&&settings.sources.includes(s.id)&&s.adapter).map(s=>s.id);}syncSources();$('recruitment-type').value=settings.recruitment_type||'';$('recruitment-season').value=settings.recruitment_season||'';$('education').value=settings.education||'';$('experience').value=settings.experience||'';$('include-unspecified').checked=!!settings.include_unspecified;const saved={...state.settings};delete saved.favorite;lastSavedSettings=JSON.stringify(saved);$('query').value=settings.query;$('city').value=settings.city;$('rule-mode').value=settings.mode;$('auto-refresh').checked=settings.auto_refresh;$('interval').value=settings.interval_minutes;selectedPlanId=settings.active_plan_id||0;$('only-new').checked=!!settings.only_new;$('show-ignored').checked=settings.exclude_ignored===false;$('workflow-filter').value=settings.workflow_status||'';$('sort').value=settings.sort||'relevance';settings.rules.forEach(addRule);renderPlans();renderCompanies();renderChannels();renderSources();try{if(matchMedia('(min-width:1001px)').matches&&localStorage.getItem('job-hunter-scope-collapsed')===null&&settings.companies.length&&settings.sources.length)setScopeCollapsed(true);}catch{}await search({save:migrated||settings.source_mode==='auto'});schedulePoll();}catch(e){showError(e.message);$('results').innerHTML='<div class="empty"><h3>工作区加载失败</h3><p>请确认本地程序仍在运行，然后刷新页面。</p></div>';}}
+async function boot(){try{const geography=await api('locations');locationGroups=geography.groups;locationProvinceValues=geography.province_values;await loadState();settings=searchForUI(state.settings);const migrated=settings.source_ui_version!==1;if(migrated){settings.source_mode='auto';settings.source_ui_version=1;settings.platform_sources=state.sources.filter(s=>!s.companies.length&&settings.sources.includes(s.id)&&s.adapter).map(s=>s.id);}syncSources();$('recruitment-type').value=settings.recruitment_type||'';$('recruitment-season').value=settings.recruitment_season||'';$('education').value=settings.education||'';$('experience').value=settings.experience||'';$('include-unspecified').checked=!!settings.include_unspecified;const saved={...state.settings};delete saved.favorite;lastSavedSettings=JSON.stringify(saved);$('query').value=settings.query;$('city').value=settings.city;$('rule-mode').value=settings.mode;$('auto-refresh').checked=settings.auto_refresh;$('interval').value=settings.interval_minutes;selectedPlanId=settings.active_plan_id||0;$('only-new').checked=!!settings.only_new;$('show-ignored').checked=settings.exclude_ignored===false;$('workflow-filter').value=settings.workflow_status||'';$('sort').value=settings.sort||'relevance';settings.rules.forEach(addRule);renderPlans();renderCompanies();renderChannels();renderSources();try{if(matchMedia('(min-width:1001px)').matches&&localStorage.getItem('job-hunter-scope-collapsed')===null&&settings.companies.length&&settings.sources.length)setScopeCollapsed(true);}catch{}await search({save:migrated||settings.source_mode==='auto'});schedulePoll();}catch(e){showError(e.message);$('results').innerHTML='<div class="empty"><h3>工作区加载失败</h3><p>请确认本地程序仍在运行，然后刷新页面。</p></div>';}}
 boot();

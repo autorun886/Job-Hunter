@@ -31,6 +31,9 @@ class JobHunterClient:
     def search(self, **filters):
         return self.request('/search', filters)
 
+    def search_online(self, **filters):
+        return self.request('/search/refresh', filters)
+
     def plan(self, **filters):
         return self.request('/search/plan', filters)
 

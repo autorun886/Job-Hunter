@@ -78,6 +78,9 @@ class ExternalAPI:
         return self.validate(base)
 
     def get(self, path):
+        if path=='/api/v1/locations':
+            from .geography import LOCATION_GROUPS,PROVINCE_VALUES
+            return {'groups':LOCATION_GROUPS,'province_values':PROVINCE_VALUES},200
         if path=='/api/v1/sources/health':
             return {'sources':list(self.tasks.health.snapshot().values())},200
         health_match=re.fullmatch(r'/api/v1/sources/([a-z0-9_-]+)/health',path)
@@ -126,6 +129,13 @@ class ExternalAPI:
         raise APIError(404, 'NOT_FOUND', '接口路径不存在')
 
     def post(self, path, body):
+        if path=='/api/v1/search/refresh':
+            request=dict(body)
+            revalidate=request.pop('revalidate',False)
+            if type(revalidate) is not bool:raise APIError(400,'INVALID_ARGUMENT','revalidate 应为布尔值')
+            result,status=self.post('/api/v1/search',request)
+            result['native_search']=self.tasks.searches.submit(self.filters(request),revalidate=revalidate)
+            return result,status
         health_match=re.fullmatch(r'/api/v1/sources/([a-z0-9_-]+)/health',path)
         if path=='/api/v1/sources/health' or health_match:
             if health_match and health_match[1] not in {s['id'] for s in SOURCES}:raise APIError(404,'SOURCE_NOT_FOUND','招聘来源不存在')
@@ -295,6 +305,8 @@ def openapi():
     operations.append(('post','/search/plan','检查来源可用性并生成采集请求，不启动任务','SearchRequest',200))
     operations.append(('get','/jobs/{job_id}/similar','推荐本机相似岗位，最多6个，返回shared_keywords说明共同关键词',None,200))
     operations.append(('get','/runtime','读取产品进程标识和限制信息，不发起外网请求',None,200))
+    schemas['OnlineSearchRequest']={'type':'object','additionalProperties':False,'properties':{**search,'revalidate':{'type':'boolean','default':False,'description':'重新验证当前条件；仍遵守访问冷却'}}}
+    operations.extend([('get','/locations','省份和城市选项及整省筛选值',None,200),('post','/search/refresh','先查询本地，再按渠道规模复用或更新快照、动态查询官网','OnlineSearchRequest',200)])
     operations.extend([('get', '/collections', '最近50个任务', None, 200), ('post', '/collections/{task_id}/cancel', '请求取消，保留已采集数据和会话', None, 202), ('post', '/collections/{task_id}/resume', '从持久化断点续跑，详情跳过已完成项', None, 202), ('get', '/search-plans', '列出保存的搜索方案', None, 200), ('post', '/search-plans', '保存可重放的搜索方案', 'PlanRequest', 201), ('post', '/search-plans/{plan_id}/update', '更新保存的搜索条件', 'PlanRequest', 200), ('post', '/search-plans/{plan_id}/delete', '删除保存的搜索', None, 200), ('post', '/jobs/{job_id}/state', '收藏、忽略、已读、投递状态和备注', 'JobStateRequest', 200)])
     schemas['HealthCheckRequest']={'type':'object','additionalProperties':False,'required':['sources'],'properties':{'sources':{'type':'array','minItems':1,'maxItems':len(SOURCES),'items':{'type':'string','enum':[s['id'] for s in SOURCES]}}}}
     operations.extend([('get','/sources/health','读取来源健康检查缓存，不发起外网访问',None,200),('post','/sources/health','批量提交来源健康检查','HealthCheckRequest',202),('get','/sources/{source_id}/health','读取单来源健康结果和最近10次历史',None,200),('post','/sources/{source_id}/health','异步验证现有适配器，不写入职位库',None,202)])

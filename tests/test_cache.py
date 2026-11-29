@@ -12,7 +12,7 @@ from src.tasks import Tasks
 
 
 class CacheTests(unittest.TestCase):
-    def test_source_freshness_tracks_company_scope(self):
+    def test_periodic_refresh_uses_query_without_default_scan(self):
         with tempfile.TemporaryDirectory() as directory:
             store = Store(directory)
             tasks = Tasks(store)
@@ -21,11 +21,14 @@ class CacheTests(unittest.TestCase):
             store.save_settings({**DEFAULTS, 'sources': ['boss'], 'companies': ['DeepSeek']})
             store.set_source('boss', 'idle', 'fixture', success=True, scope=tasks.scope(boss, ['DeepSeek']))
             tasks.queue = Mock(return_value=True)
-            self.assertEqual(tasks.refresh(stale_only=True), [])
-            store.save_settings({**DEFAULTS, 'sources': ['boss'], 'companies': ['DeepSeek', '腾讯']})
+            tasks.searches.submit=Mock(return_value={'queued':[{'source':'boss'}]})
             self.assertEqual(tasks.refresh(stale_only=True), ['boss'])
-            store.set_source('boss', 'error', 'fixture network error')
-            self.assertEqual(tasks.refresh(stale_only=True), [])
+            self.assertFalse(tasks.searches.submit.call_args.kwargs['revalidate'])
+            store.save_settings({**DEFAULTS, 'sources': ['boss'], 'companies': ['DeepSeek', '腾讯'],'query':'Python'})
+            self.assertEqual(tasks.refresh(stale_only=True), ['boss'])
+            self.assertEqual(tasks.searches.submit.call_args.args[0]['query'],'Python')
+            tasks.queue.assert_not_called()
+            self.assertNotEqual(tasks.scope(boss,['DeepSeek']),tasks.scope(boss,['DeepSeek','腾讯']))
 
     def test_ttl_lru_and_byte_budget(self):
         clock = [0]

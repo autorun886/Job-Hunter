@@ -30,7 +30,9 @@ def collect(page, source, companies, check_enabled, keywords=(), progress=None, 
         except Exception:
             check_auth(page,source)
             raise RuntimeError('未识别到 Moka 职位列表，保留历史数据') from None
-        for number in range(10):
+        page_limit=100 if source.get('_inventory_search') else 10
+        exhausted=False
+        for number in range(page_limit):
             enabled();check_auth(page,source)
             rows=page.locator(CARDS).evaluate_all(EXTRACT)
             batch=[]
@@ -46,8 +48,10 @@ def collect(page, source, companies, check_enabled, keywords=(), progress=None, 
                 jobs.append(job);batch.append(job)
             publish(batch,'listing');report(f'已读取 Moka 第 {number+1} 页，共 {len(jobs)} 条；原站关键词范围：公开列表')
             next_button=page.locator('button[class*="Pagination-forward"]').first
-            if not batch or not next_button.count() or not next_button.is_visible() or not next_button.is_enabled():break
-            if number==9:break
+            if not next_button.count() or not next_button.is_visible() or not next_button.is_enabled():
+                exhausted=True
+                break
+            if not batch or number==page_limit-1:break
             previous=rows[0]['url'] if rows else ''
             enabled();next_button.click(timeout=10000)
             try:
@@ -56,9 +60,10 @@ def collect(page, source, companies, check_enabled, keywords=(), progress=None, 
                 check_auth(page,source)
                 raise RuntimeError('Moka 翻页尚未确认，已保留部分结果') from None
         publish(jobs,'listing_complete')
+        if source.get('_inventory_search') and exhausted:publish(jobs,'snapshot_complete')
     # Moka's portals have different keyword controls: retain all observed rows so
     # unrelated collection keywords never silently narrow the local database.
-    candidates=[j for j in jobs if any(k.casefold() in (j['title']+' '+j['description']).casefold() for k in keywords)]
+    candidates=[j for j in jobs if j.get('description_kind')!='full'][:20] if source.get('_inventory_search') else [j for j in jobs if any(k.casefold() in (j['title']+' '+j['description']).casefold() for k in keywords)]
     completed=set(resume.get('completed_details',[])) if resume else set()
     for index,job in enumerate(candidates[:100]):
         enabled()

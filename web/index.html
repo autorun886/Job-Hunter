@@ -18,10 +18,10 @@
   <div class="sidebar-note"><span class="dot"></span> 本机工作区<p>数据仅保存在本机</p></div>
 </aside>
 <main id="workspace" tabindex="-1">
-  <header class="page-header"><div><p class="breadcrumb">我的工作区 <span>/</span> <span id="crumb">发现职位</span></p><h1 id="page-title">发现职位</h1><p id="page-description">从意向公司中，找到值得进一步了解的机会。</p></div><div id="refresh-controls" class="refresh-controls"><label class="sr-only" for="update-mode">更新范围</label><select id="update-mode"><option value="default">官网默认列表</option><option value="query">按当前关键词</option></select><button id="refresh" class="outline">↻ 更新职位</button></div></header>
+  <header class="page-header"><div><p class="breadcrumb">我的工作区 <span>/</span> <span id="crumb">发现职位</span></p><h1 id="page-title">发现职位</h1><p id="page-description">从意向公司中，找到值得进一步了解的机会。</p></div><div id="refresh-controls" class="refresh-controls"><button id="refresh" class="outline">↻ 刷新结果</button></div></header>
   <div id="error" role="alert" hidden></div>
   <section id="search-view">
-    <form id="search-form" autocomplete="off"><div class="searchbox"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><label class="sr-only" for="query">职位或技能关键词</label><input id="query" type="search" autocomplete="off" spellcheck="false" placeholder="搜索职位或技能"><button id="search-submit" class="primary" type="submit">搜索职位</button></div><div class="search-actions"><span>搜索已收录职位；获取新职位请用右上角“更新职位”</span></div></form>
+    <form id="search-form" autocomplete="off"><div class="searchbox"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><label class="sr-only" for="query">职位或技能关键词</label><input id="query" type="search" autocomplete="off" spellcheck="false" placeholder="搜索职位或技能"><button id="search-submit" class="primary" type="submit">搜索职位</button></div><div class="search-actions"><span>先显示本地结果，再按需使用官网关键词搜索；重复搜索复用缓存。</span></div></form>
 
     <section class="scope company-picker" aria-labelledby="scope-title">
       <div class="section-head"><div class="company-heading"><h2 id="scope-title">意向公司</h2><span id="selected-count"></span></div><button id="toggle-scope" class="outline" aria-expanded="true" aria-controls="scope-options">收起公司列表 ↑</button></div>
@@ -55,18 +55,18 @@
         <div class="result-utility"><div id="coverage" class="coverage" aria-live="polite"></div>
         <div class="daily-filters"><span class="result-filter-label">结果管理</span><label><input id="only-new" type="checkbox">只看未读</label><label><input id="show-ignored" type="checkbox">包含不感兴趣</label><label for="workflow-filter">处理状态</label><select id="workflow-filter"><option value="">全部状态</option><option value="new">未处理</option><option value="researching">待研究</option><option value="applied">已投递</option><option value="interviewing">面试中</option><option value="closed">已结束</option></select></div></div>
         <div class="section-head result-heading"><h2 id="results-title">职位结果 <span id="result-count">—</span></h2><div class="inline"><button id="show-rejected" class="text-button" aria-pressed="false">查看被排除职位</button><label class="sr-only" for="sort">排序</label><select id="sort"><option value="relevance">相关度优先</option><option value="recent">最新发现</option><option value="company">按公司</option></select></div></div>
-        <p id="query-hint" class="muted" aria-live="polite"></p>
+        <p id="native-search-status" class="muted" role="status" hidden></p><p id="query-hint" class="muted" aria-live="polite"></p>
         <p id="result-summary" class="muted" aria-live="polite"></p>
         <div id="results" aria-live="polite"><div class="empty"><h3>正在加载工作区…</h3></div></div>
       </section>
 
     </div>
   </section>
-  <section id="sources-view" hidden><div class="section-head"><h2>网站与账号</h2><button id="use-recommended-sources" class="outline">恢复自动关联官网</button></div><p class="source-intro">选公司后自动使用对应官网。这里只需连接招聘平台账号，或暂停不想使用的网站。</p><div class="source-health-toolbar"><div><h3>来源健康</h3><p id="health-summary" class="muted" role="status">尚未检查</p></div><button id="check-all-sources" class="outline" type="button">检查全部已接入</button></div><p class="muted health-explainer">验证适配器能否识别职位，不写入职位库；检查结果超过24小时标为过期。</p><div id="source-list"></div><section class="settings-block"><h2>后台更新</h2><label><input id="auto-refresh" type="checkbox"> 定时获取最新职位</label><label>更新间隔（分钟）<input id="interval" type="number" min="5" max="10080"></label><button id="save-schedule" class="primary">保存设置</button><p class="muted">程序运行期间执行；休眠或退出后暂停。</p></section><h2>最近任务</h2><div id="run-list"></div></section>
+  <section id="sources-view" hidden><div class="section-head"><h2>网站与账号</h2><button id="use-recommended-sources" class="outline">恢复自动关联官网</button></div><p class="source-intro">选公司后自动使用对应官网。这里只需连接招聘平台账号，或暂停不想使用的网站。</p><div class="source-health-toolbar"><div><h3>来源健康</h3><p id="health-summary" class="muted" role="status">尚未检查</p></div><button id="check-all-sources" class="outline" type="button">检查全部已接入</button></div><p class="muted health-explainer">验证适配器能否识别职位，不写入职位库；检查结果超过24小时标为过期。</p><div id="source-list"></div><section class="settings-block"><h2>后台更新</h2><label><input id="auto-refresh" type="checkbox"> 定时更新当前搜索</label><label>更新间隔（分钟）<input id="interval" type="number" min="5" max="10080"></label><button id="save-schedule" class="primary">保存设置</button><p class="muted">按当前关键词定时更新；关键词为空、休眠或退出后暂停。</p></section><h2>最近任务</h2><div id="run-list"></div></section>
   <footer>Job Hunter <span>·</span> 职位信息以原站为准 <span>·</span> <span id="storage-summary">本地存储</span><span>·</span><a href="/api-docs">外部 API</a></footer>
 </main>
 <dialog id="location-dialog" aria-labelledby="location-title">
-  <div class="dialog-top"><div><h2 id="location-title">选择工作地点</h2><p class="muted">支持多选，职位符合任一地点即可</p></div><button id="close-locations" class="outline" type="button" aria-label="关闭地点选择">关闭 ×</button></div>
+  <div class="dialog-top"><div><h2 id="location-title">选择工作地点</h2><p class="muted">支持整省与城市多选，职位符合任一地点即可</p></div><button id="close-locations" class="outline" type="button" aria-label="关闭地点选择">关闭 ×</button></div>
   <div class="location-tools"><label class="sr-only" for="location-search">搜索城市或省份</label><input id="location-search" type="search" autocomplete="off" spellcheck="false" placeholder="搜索城市或省份"><button id="clear-locations" class="text-button" type="button">不限地点</button></div>
   <div id="location-selected" class="location-selected" aria-label="已选工作地点"></div>
   <div class="location-browser"><nav id="location-regions" aria-label="地点分类"></nav><div id="location-cities" aria-label="可选城市"></div></div>

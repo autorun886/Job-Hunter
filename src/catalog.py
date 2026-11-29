@@ -83,6 +83,8 @@ DEFAULTS['active_plan_id']=0
 DEFAULTS.update(source_mode='manual',disabled_sources=[],platform_sources=[],source_ui_version=0,education='',experience='',include_unspecified=False)
 DEFAULTS.update(recruitment_type='',recruitment_season='')
 for source in SOURCES:
+    from .source_capabilities import native_search_supported
+    source['native_search']=native_search_supported(source)
     if source['id']=='agibot':source['recruitment_type']='campus'
     elif source['id']=='bytedance':source['recruitment_type']='social'
 

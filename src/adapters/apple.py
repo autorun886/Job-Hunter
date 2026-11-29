@@ -46,9 +46,12 @@ def collect(page,source,companies,check_enabled,keywords=(),progress=None,on_bat
     def publish(rows,phase):
         if on_batch:on_batch(rows,phase)
     for keyword in [] if resumed else keywords or ['']:
-        for number in range(1,11):
+        for number in range(1,101 if source.get('_inventory_search') else 11):
             enabled();data=fetch(page,source['url'].split('?',1)[0]+'?'+urlencode({'location':'china-CHNC','search':keyword,'page':number})).get('search',{})
             if not isinstance(data.get('searchResults'),list) or type(data.get('totalRecords')) is not int:raise RuntimeError('苹果职位列表字段已变化')
+            if source.get('_inventory_search'):
+                from ..retrieval import SNAPSHOT_LIMIT, InventoryLimitReached
+                if data['totalRecords']>SNAPSHOT_LIMIT:raise InventoryLimitReached(jobs,data['totalRecords'])
             batch=[]
             for row in data['searchResults']:
                 job=parse(source,row)
@@ -56,10 +59,15 @@ def collect(page,source,companies,check_enabled,keywords=(),progress=None,on_bat
                 seen.add(job['external_id']);jobs.append(job);batch.append(job)
             publish(batch,'listing')
             if progress:progress(f'苹果中国区第 {number} 页，已读取 {len(jobs)} 条；每词最多10页',len(jobs))
-            if not data['searchResults'] or number*20>=data['totalRecords']:break
+            if not data['searchResults'] or number*20>=data['totalRecords']:
+                if source.get('_inventory_search'):
+                    if len(seen)!=data['totalRecords']:raise RuntimeError('苹果列表数量与官网总数不一致，保留旧快照')
+                    publish(jobs,'snapshot_complete')
+                break
     if not resumed:publish(jobs,'listing_complete')
     completed=set((resume or {}).get('completed_details',[]));detail_cache=detail_cache or {}
-    for index,job in enumerate(jobs[:100] if keywords else jobs[:40]):
+    candidates=[job for job in jobs if job.get('description_kind')!='full'][:20] if source.get('_inventory_search') else jobs[:100] if keywords else jobs[:40]
+    for index,job in enumerate(candidates):
         enabled();cached=detail_cache.get(job['external_id'])
         if cached:job.update({key:cached[key] for key in ['description','description_kind','detail_fetched_at']})
         elif job['external_id'] not in completed:
