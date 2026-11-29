@@ -37,6 +37,12 @@ class JobHunterClient:
     def collect(self, **scope):
         return self.request('/collections', scope)
 
+    def source_health(self, source=None):
+        return self.request('/sources/'+source+'/health' if source else '/sources/health')
+
+    def check_sources(self, sources):
+        return self.request('/sources/health', {'sources':sources})
+
     def task(self, task_id):
         return self.request(f'/collections/{int(task_id)}')['task']
 

@@ -83,6 +83,21 @@ python server.py --port 8766 --data data-personal
 
 ## 外部程序 API
 
+来源健康归并在“网站与账号”，检查结果独立于采集状态。`GET /api/v1/health` 只表示本地服务存活；招聘网站的适配器检查使用以下接口，均需要 Bearer Token：
+
+| 请求 | 作用 |
+| --- | --- |
+| `GET /api/v1/sources/health` | 读取全部来源的缓存结果，不访问外网 |
+| `POST /api/v1/sources/health` | 以 `{"sources":["apple","huawei"]}` 异步提交批量检查 |
+| `GET /api/v1/sources/{source_id}/health` | 读取单来源结果与最近 10 次记录 |
+| `POST /api/v1/sources/{source_id}/health` | 以 `{}` 提交单来源检查，返回 202 |
+
+Python 客户端使用 `client.check_sources(['apple','huawei'])` 提交，再调用 `client.source_health('apple')` 查询。提交返回 `queued / reused / busy`；进行中的相同检查不会重复排队，采集中的来源跳过。后台检查串行执行并共用采集的浏览器并发限制。
+
+结果包含 `status / code / message / checked_at / duration_ms / sample_size / stale / probe_scope`。`healthy` 仅表示适配器首个非空批次的关键字段可解析；`empty` 单独表示空结果，不宣称网站整体正常；此前曾有样本、现在为空时标记 `degraded / EMPTY_REGRESSION`。另外区分 `changed / network_error / login_required / rate_limited / unsupported / interrupted / error`。结果超过 24 小时标记过期，不自动停用来源或删除职位。
+
+检查不保存探测职位、账号状态或原始响应，不更新采集任务与搜索配置。持久化信息保存在本地数据库的 `source_health` 和 `source_health_runs`，每来源保留最近 10 次记录。当前检查覆盖列表样本，不覆盖全量分页及独立详情解析。
+
 网页是产品的一个调用端。外部程序与AI工具使用版本化的 `/api/v1`，无需操作网页，也无需读取职位数据库。
 
 - 文档：http://127.0.0.1:8765/api-docs

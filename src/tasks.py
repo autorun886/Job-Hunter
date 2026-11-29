@@ -29,6 +29,8 @@ class Tasks:
         self.lock = threading.Lock()
         self.stop = threading.Event()
         self.browser_slots = threading.BoundedSemaphore(2)
+        from .source_health import SourceHealth
+        self.health = SourceHealth(store,self)
 
     def enabled(self, source, settings=None):
         settings = self.store.settings() if settings is None else settings

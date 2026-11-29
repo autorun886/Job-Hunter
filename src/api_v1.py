@@ -78,6 +78,13 @@ class ExternalAPI:
         return self.validate(base)
 
     def get(self, path):
+        if path=='/api/v1/sources/health':
+            return {'sources':list(self.tasks.health.snapshot().values())},200
+        health_match=re.fullmatch(r'/api/v1/sources/([a-z0-9_-]+)/health',path)
+        if health_match:
+            sid=health_match[1];snapshot=self.tasks.health.snapshot()
+            if sid not in snapshot:raise APIError(404,'SOURCE_NOT_FOUND','招聘来源不存在')
+            return {'health':snapshot[sid],'history':self.tasks.health.history(sid)},200
         if path.startswith(('/api/v1/subscriptions','/api/v1/notifications')):
             raise APIError(410,'FEATURE_REMOVED','订阅提醒已移除；可使用保存的搜索复用条件')
         if path=='/api/v1/search-plans':
@@ -119,6 +126,13 @@ class ExternalAPI:
         raise APIError(404, 'NOT_FOUND', '接口路径不存在')
 
     def post(self, path, body):
+        health_match=re.fullmatch(r'/api/v1/sources/([a-z0-9_-]+)/health',path)
+        if path=='/api/v1/sources/health' or health_match:
+            if health_match and health_match[1] not in {s['id'] for s in SOURCES}:raise APIError(404,'SOURCE_NOT_FOUND','招聘来源不存在')
+            if set(body)-({'sources'} if not health_match else set()):raise APIError(400,'UNKNOWN_FIELDS','健康检查参数无效')
+            try:result=self.tasks.health.submit([health_match[1]] if health_match else body.get('sources'))
+            except ValueError as exc:raise APIError(400,'INVALID_ARGUMENT',str(exc)) from None
+            return result,202
         if path.startswith(('/api/v1/subscriptions','/api/v1/notifications')):
             raise APIError(410,'FEATURE_REMOVED','订阅提醒已移除；可使用保存的搜索复用条件')
         if path=='/api/v1/search-plans':
@@ -282,6 +296,8 @@ def openapi():
     operations.append(('get','/jobs/{job_id}/similar','推荐本机相似岗位，最多6个，返回shared_keywords说明共同关键词',None,200))
     operations.append(('get','/runtime','读取产品进程标识和限制信息，不发起外网请求',None,200))
     operations.extend([('get', '/collections', '最近50个任务', None, 200), ('post', '/collections/{task_id}/cancel', '请求取消，保留已采集数据和会话', None, 202), ('post', '/collections/{task_id}/resume', '从持久化断点续跑，详情跳过已完成项', None, 202), ('get', '/search-plans', '列出保存的搜索方案', None, 200), ('post', '/search-plans', '保存可重放的搜索方案', 'PlanRequest', 201), ('post', '/search-plans/{plan_id}/update', '更新保存的搜索条件', 'PlanRequest', 200), ('post', '/search-plans/{plan_id}/delete', '删除保存的搜索', None, 200), ('post', '/jobs/{job_id}/state', '收藏、忽略、已读、投递状态和备注', 'JobStateRequest', 200)])
+    schemas['HealthCheckRequest']={'type':'object','additionalProperties':False,'required':['sources'],'properties':{'sources':{'type':'array','minItems':1,'maxItems':len(SOURCES),'items':{'type':'string','enum':[s['id'] for s in SOURCES]}}}}
+    operations.extend([('get','/sources/health','读取来源健康检查缓存，不发起外网访问',None,200),('post','/sources/health','批量提交来源健康检查','HealthCheckRequest',202),('get','/sources/{source_id}/health','读取单来源健康结果和最近10次历史',None,200),('post','/sources/{source_id}/health','异步验证现有适配器，不写入职位库',None,202)])
     for method,path,summary,schema,status in operations:
         operation={'summary':summary,'responses':{str(status):{'description':'成功','content':{'application/json':{'schema':{'type':'object'}}}},'400':{'$ref':'#/components/responses/Error'},'401':{'$ref':'#/components/responses/Error'},'404':{'$ref':'#/components/responses/Error'},'409':{'$ref':'#/components/responses/Error'},'422':{'$ref':'#/components/responses/Error'}}}
         response_schema = {'/search':{'$ref':'#/components/schemas/SearchResponse'},'/collections':{'$ref':'#/components/schemas/CollectionResponse'},'/collections/{task_id}':{'type':'object','properties':{'task':{'$ref':'#/components/schemas/Task'},'request_id':{'type':'string'}}},'/jobs/{job_id}':{'type':'object','properties':{'job':{'$ref':'#/components/schemas/Job'},'request_id':{'type':'string'}}}}.get(path)

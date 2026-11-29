@@ -302,11 +302,20 @@ async function applyImmediate(keys) {
   // Keep manual keyword/template edits as drafts until explicit submission.
   return search({filtersOverride:base});
 }
+const healthLabels={unchecked:'未检查',queued:'等待检查',checking:'检查中',healthy:'列表正常',empty:'返回空列表',degraded:'需核对字段',changed:'结构疑似变化',network_error:'网络异常',login_required:'需登录或验证',rate_limited:'已限流',unsupported:'未接入',skipped:'暂未检查',interrupted:'检查中断',error:'检查失败'};
+function sourceHealthMarkup(source){
+  const h=!source.adapter?{status:'unsupported',message:'适配器尚未接入'}:source.health||{status:'unchecked',message:'尚未检查'};
+  return `<details class="source-health-detail"><summary><span class="health-badge ${h.status}">${healthLabels[h.status]||'未检查'}</span>${h.stale?' <span class="muted">结果已过期</span>':''}<span class="muted">健康检查详情</span></summary><p>${escapeHTML(h.message)}</p><p class="muted">${h.checked_at?'上次检查 '+date(h.checked_at):'尚无检查记录'}${h.duration_ms!==undefined?' · '+(h.duration_ms/1000).toFixed(1)+' 秒':''}${h.sample_size?' · 验证 '+h.sample_size+' 条样本':''}</p></details>`;
+}
 function renderSources() {
+  const checked=state.sources.filter(s=>s.health?.checked_at),active=state.sources.filter(s=>['queued','checking'].includes(s.health?.status));
+  const abnormal=checked.filter(s=>s.health.stale||s.health.status!=='healthy');
+  $('health-summary').textContent=`已检查 ${checked.length} 个 · 需关注 ${abnormal.length} 个${active.length?' · 等待或检查中 '+active.length+' 个':''}`;
+  $('check-all-sources').disabled=active.length>0;
   const renderSource=s=>{
     const platform=!s.companies.length, paused=(settings.disabled_sources||[]).includes(s.id);
     const enabled=platform?(settings.platform_sources||[]).includes(s.id):!paused;
-    return `<article class="source-row"><div class="source-info"><h3>${escapeHTML(s.name)}<span class="status ${s.status}">${s.adapter?statuses[s.status]:'待接入'}</span></h3><p class="muted">${s.login?'账号会话 · '+(s.session_saved?'已加密保存':'尚未登录'):'公开招聘官网 · 选择公司后自动关联'} · 已保存 ${s.count} 个职位</p><p class="muted">${escapeHTML(s.message||(!s.adapter?'该网站正在等待接入。':platform?'连接账号后，可补充所选公司的职位。':paused?'已暂停使用此官网。':'在发现职位中选择对应公司即可使用。'))}</p><a href="${safeLink(s.url)}" target="_blank" rel="noopener noreferrer">打开网站 ↗</a></div><div class="source-actions"><button class="outline" data-source="${s.id}" aria-pressed="${enabled}" ${s.adapter?'':'disabled'}>${!s.adapter?'待接入':platform?(enabled?'停用平台':'使用平台'):(paused?'恢复使用':'暂停网站')}</button>${s.login&&s.adapter?`<button class="outline" data-action="${s.status==='waiting_login'?'complete':'login'}" data-id="${s.id}">${s.status==='waiting_login'?'完成登录':s.session_saved?'重新登录':'连接账号'}</button>`:''}${s.session_saved||s.status==='waiting_login'?`<button class="outline" data-action="disconnect" data-id="${s.id}">断开连接</button>`:''}<button class="outline" data-action="refresh" data-id="${s.id}" ${!s.adapter||!settings.sources.includes(s.id)||['running','waiting_login','needs_login'].includes(s.status)?'disabled':''}>更新此网站</button></div></article>`;
+    return `<article class="source-row"><div class="source-info"><h3>${escapeHTML(s.name)}<span class="status ${s.status}">${s.adapter?statuses[s.status]:'待接入'}</span></h3><p class="muted">${s.login?'账号会话 · '+(s.session_saved?'已加密保存':'尚未登录'):'公开招聘官网 · 选择公司后自动关联'} · 已保存 ${s.count} 个职位</p><p class="muted">${escapeHTML(s.message||(!s.adapter?'该网站正在等待接入。':platform?'连接账号后，可补充所选公司的职位。':paused?'已暂停使用此官网。':'在发现职位中选择对应公司即可使用。'))}</p>${sourceHealthMarkup(s)}<a href="${safeLink(s.url)}" target="_blank" rel="noopener noreferrer">打开网站 ↗</a></div><div class="source-actions"><button class="outline" data-check-source="${s.id}" ${!s.adapter||['queued','checking'].includes(s.health?.status)||['running','waiting_login'].includes(s.status)?'disabled':''}>检查健康</button><button class="outline" data-source="${s.id}" aria-pressed="${enabled}" ${s.adapter?'':'disabled'}>${!s.adapter?'待接入':platform?(enabled?'停用平台':'使用平台'):(paused?'恢复使用':'暂停网站')}</button>${s.login&&s.adapter?`<button class="outline" data-action="${s.status==='waiting_login'?'complete':'login'}" data-id="${s.id}">${s.status==='waiting_login'?'完成登录':s.session_saved?'重新登录':'连接账号'}</button>`:''}${s.session_saved||s.status==='waiting_login'?`<button class="outline" data-action="disconnect" data-id="${s.id}">断开连接</button>`:''}<button class="outline" data-action="refresh" data-id="${s.id}" ${!s.adapter||!settings.sources.includes(s.id)||['running','waiting_login','needs_login'].includes(s.status)?'disabled':''}>更新此网站</button></div></article>`;
   };
   const groups=[
     {id:'login',title:'需要登录的平台',description:'首次使用请连接账号；登录状态会保存在本机，失效后可重新登录。',sources:state.sources.filter(s=>s.login)},
@@ -423,6 +432,7 @@ async function toggleSource(id) {
 document.addEventListener('click',async event=>{
   const button=event.target.closest('button');if(!button||!state)return;
   try {
+    if(button.dataset.checkSource){button.disabled=true;await api('sources/'+button.dataset.checkSource+'/health',{});await loadState();return;}
     if(button.dataset.clearFilter)return await clearAppliedFilter(button.dataset.clearFilter);
     if(button.dataset.view)return await changeView(button.dataset.view);
     if(button.dataset.category!==undefined){companyCategory=button.dataset.category;renderCompanies();return;}
@@ -446,6 +456,7 @@ $('company-search').oninput=()=>{companyCategory='all';renderCompanies();};
 $('select-category').onclick=async()=>{const cs=visibleCompanies();settings.companies=cs.every(c=>settings.companies.includes(c))?settings.companies.filter(c=>!cs.includes(c)):[...new Set([...settings.companies,...cs])];settings.source_mode='auto';renderCompanies();renderChannels();await applyImmediate(['companies','sources','source_mode','disabled_sources','platform_sources']);};
 $('show-unavailable').onchange=renderCompanies;
 for(const [id,key] of [['recruitment-type','recruitment_type'],['recruitment-season','recruitment_season'],['education','education'],['experience','experience'],['include-unspecified','include_unspecified']])$(id).onchange=()=>applyImmediate([key]);
+$('check-all-sources').onclick=async()=>{try{$('check-all-sources').disabled=true;const result=await api('sources/health',{sources:state.sources.filter(s=>s.adapter).map(s=>s.id)});notify(`已提交 ${result.queued.length} 个健康检查${result.busy.length?'，采集中的网站已跳过':''}`);await loadState();}catch(error){showError(error.message);$('check-all-sources').disabled=false;}};
 $('use-recommended-sources').onclick=async()=>{settings.source_mode='auto';settings.disabled_sources=[];syncSources();renderChannels();renderSources();await saveSettings({...settings});notify('已恢复自动关联官网');};
 $('all-companies').onclick=async()=>{settings.companies=[...new Set(state.groups.flatMap(g=>g.companies).filter(c=>companyWebsites(c).length))];settings.source_mode='auto';renderCompanies();renderChannels();await applyImmediate(['companies','sources','source_mode','disabled_sources','platform_sources']);};
 $('clear-companies').onclick=async()=>{settings.companies=[];settings.source_mode='auto';renderCompanies();renderChannels();await applyImmediate(['companies','sources','source_mode','disabled_sources','platform_sources']);};
@@ -546,7 +557,7 @@ $('toggle-ignore').onclick=async()=>{
 function schedulePoll() {
   clearTimeout(pollTimer);
   if(document.hidden)return;
-  const active=state?.sources.some(s=>['running','waiting_login'].includes(s.status));
+  const active=state?.sources.some(s=>['running','waiting_login'].includes(s.status)||['queued','checking'].includes(s.health?.status));
   pollTimer=setTimeout(poll,active?2000:30000);
 }
 async function poll() {

@@ -19,6 +19,18 @@ from src.tasks import Tasks
 
 
 class ExternalAPITests(unittest.TestCase):
+    def test_source_health_is_async_cached_and_read_only(self):
+        before=(self.store.job_revision(),self.store.settings(),self.store.sources())
+        with patch.object(self.tasks.health,'probe',return_value=('healthy','LIST_CONTRACT_OK','列表结构正常',2)):
+            self.assertEqual(self.client.request('/sources/apple/health')['health']['status'],'unchecked')
+            result=self.client.request('/sources/apple/health',{})
+            self.assertIn('apple',result['queued'])
+            self.tasks.health.pending.join()
+        health=self.client.request('/sources/apple/health')
+        self.assertEqual(health['health']['status'],'healthy');self.assertEqual(len(health['history']),1)
+        self.assertEqual(before,(self.store.job_revision(),self.store.settings(),self.store.sources()))
+        with self.assertRaises(JobHunterError):self.client.request('/sources/health',{'sources':['missing']})
+
     def test_keyword_ranking_precedes_pagination_and_preserves_recent_sort(self):
         self.store.ingest('deepseek',[
             {'external_id':'rank-title','company':'DeepSeek','title':'Python工程师','description':'开发','url':'https://example.test/rank-title'},

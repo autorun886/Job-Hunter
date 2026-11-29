@@ -833,6 +833,16 @@ footer { font-size:12px; margin-top:24px; padding:18px 0; }
 .filters-panel .job-filters>label:not(.unspecified-option) { align-content:start; }
 .filters-panel .job-filters select,.recruitment-fields select { height:38px; }
 .refresh-controls { display:flex; align-items:center; gap:8px; flex-shrink:0; }
+.source-health-toolbar { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-top:24px; padding-top:20px; border-top:1px solid var(--line); }
+.source-health-toolbar p { margin-top:6px; }
+.health-explainer { margin-top:8px; }
+.source-health-detail { margin:10px 0; font-size:12px; }
+.source-health-detail summary { display:flex; align-items:center; flex-wrap:wrap; gap:8px; cursor:pointer; }
+.source-health-detail>p { overflow-wrap:anywhere; }
+.health-badge { display:inline-block; border:1px solid var(--line); border-radius:4px; padding:3px 7px; font-size:11px; }
+.health-badge.healthy { color:var(--success); }
+.health-badge.changed,.health-badge.error,.health-badge.network_error { color:var(--error); }
+.health-badge.checking,.health-badge.queued,.health-badge.degraded { background:var(--selected); }
 .refresh-controls select { max-width:180px; min-height:38px; font-size:12px; }
 .save-options-body { grid-template-columns:minmax(0,1fr); }
 .advanced-filter-help { margin:12px 0; max-width:65ch; }

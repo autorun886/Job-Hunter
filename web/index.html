@@ -62,7 +62,7 @@
 
     </div>
   </section>
-  <section id="sources-view" hidden><div class="section-head"><h2>网站与账号</h2><button id="use-recommended-sources" class="outline">恢复自动关联官网</button></div><p class="source-intro">选公司后自动使用对应官网。这里只需连接招聘平台账号，或暂停不想使用的网站。</p><div id="source-list"></div><section class="settings-block"><h2>后台更新</h2><label><input id="auto-refresh" type="checkbox"> 定时获取最新职位</label><label>更新间隔（分钟）<input id="interval" type="number" min="5" max="10080"></label><button id="save-schedule" class="primary">保存设置</button><p class="muted">程序运行期间执行；休眠或退出后暂停。</p></section><h2>最近任务</h2><div id="run-list"></div></section>
+  <section id="sources-view" hidden><div class="section-head"><h2>网站与账号</h2><button id="use-recommended-sources" class="outline">恢复自动关联官网</button></div><p class="source-intro">选公司后自动使用对应官网。这里只需连接招聘平台账号，或暂停不想使用的网站。</p><div class="source-health-toolbar"><div><h3>来源健康</h3><p id="health-summary" class="muted" role="status">尚未检查</p></div><button id="check-all-sources" class="outline" type="button">检查全部已接入</button></div><p class="muted health-explainer">验证适配器能否识别职位，不写入职位库；检查结果超过24小时标为过期。</p><div id="source-list"></div><section class="settings-block"><h2>后台更新</h2><label><input id="auto-refresh" type="checkbox"> 定时获取最新职位</label><label>更新间隔（分钟）<input id="interval" type="number" min="5" max="10080"></label><button id="save-schedule" class="primary">保存设置</button><p class="muted">程序运行期间执行；休眠或退出后暂停。</p></section><h2>最近任务</h2><div id="run-list"></div></section>
   <footer>Job Hunter <span>·</span> 职位信息以原站为准 <span>·</span> <span id="storage-summary">本地存储</span><span>·</span><a href="/api-docs">外部 API</a></footer>
 </main>
 <dialog id="location-dialog" aria-labelledby="location-title">

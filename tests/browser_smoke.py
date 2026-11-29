@@ -336,6 +336,13 @@ def main():
                 assert page.locator('#source-list > .source-group').first.get_attribute('aria-labelledby')=='source-group-login'
                 assert page.locator('#source-group-login').bounding_box()['y'] < page.locator('#source-group-official').bounding_box()['y']
                 assert page.locator('[aria-labelledby="source-group-login"] [data-id="boss"]').count()>0
+                original_probe=tasks.health.probe
+                revision_before_health=store.job_revision()
+                tasks.health.probe=lambda source,previous:('healthy','LIST_CONTRACT_OK','测试样本已验证',2)
+                page.locator('[data-check-source="deepseek"]').click()
+                page.locator('.source-row').filter(has=page.locator('[data-check-source="deepseek"]')).get_by_text('列表正常',exact=True).wait_for()
+                tasks.health.probe=original_probe
+                assert store.job_revision()==revision_before_health
                 page.screenshot(path=str(artifacts/'sources-desktop.png'),full_page=True)
                 page.locator("#interval").fill("30")
                 page.get_by_role("button", name="保存设置", exact=True).click()

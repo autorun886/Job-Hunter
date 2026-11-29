@@ -113,8 +113,9 @@ def make_handler(store, tasks, token, port, api_token=None):
                     runs = [dict(r) for r in db.execute("SELECT * FROM runs ORDER BY id DESC LIMIT 30")]
                     for run in runs:
                         run['request'] = json.loads(run.get('request') or '{}')
-                return self.send_json({"token": token, "company_sources": {c:automatic_sources([c]) for c in COMPANIES}, "reverse_rules": REVERSE_RULES, "revision": store.job_revision(), "groups": [{"name": name, "companies": names.split("|")} for name, names in GROUPS], "sources": [{**s, **states[s["id"]], "count": counts.get(s["id"], 0), "session_saved": tasks.sessions.path(s["id"]).exists()} for s in SOURCES], "settings": {**DEFAULTS, **store.settings()}, "total": total, "runs": runs,'plans':store.plans()}, conditional=True)
-            if path=='/api/search-plans' or path.startswith('/api/jobs/') or path in {'/api/subscriptions','/api/notifications'}:
+                health=tasks.health.snapshot()
+                return self.send_json({"token": token, "company_sources": {c:automatic_sources([c]) for c in COMPANIES}, "reverse_rules": REVERSE_RULES, "revision": store.job_revision(), "groups": [{"name": name, "companies": names.split("|")} for name, names in GROUPS], "sources": [{**s, **states[s["id"]], "count": counts.get(s["id"], 0), "session_saved": tasks.sessions.path(s["id"]).exists(),"health":health[s["id"]]} for s in SOURCES], "settings": {**DEFAULTS, **store.settings()}, "total": total, "runs": runs,'plans':store.plans()}, conditional=True)
+            if path.startswith('/api/sources/') or path=='/api/search-plans' or path.startswith('/api/jobs/') or path in {'/api/subscriptions','/api/notifications'}:
                 try:
                     payload,status=external.get(path.replace('/api/','/api/v1/',1))
                     return self.send_json(payload,status)
@@ -170,6 +171,9 @@ def make_handler(store, tasks, token, port, api_token=None):
                 if not isinstance(value, dict):
                     raise ValueError("请求应为对象")
                 path = urlsplit(self.path).path
+                if path.startswith('/api/sources/') and path.endswith('/health'):
+                    payload,status=external.post(path.replace('/api/','/api/v1/',1),value)
+                    return self.send_json(payload,status)
                 if path == "/api/settings":
                     settings = validate_filters(value)
                     store.save_settings(settings)

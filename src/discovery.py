@@ -4,6 +4,7 @@ from .catalog import SOURCES
 
 def source_readiness(store, tasks):
     states = store.sources()
+    health = tasks.health.snapshot()
     with store.connect() as db:
         latest = {r['source']:dict(r) for r in db.execute('SELECT source,id,error_code,status FROM runs WHERE id IN (SELECT max(id) FROM runs GROUP BY source)')}
     rows=[]
@@ -21,7 +22,7 @@ def source_readiness(store, tasks):
             readiness='network_blocked' if last.get('error_code')=='NETWORK_ACCESS_DENIED' else 'error'
         else:
             readiness='ready'
-        rows.append({**row,'session_saved':saved,'readiness':readiness,'last_task_id':last.get('id'),'error_code':last.get('error_code')})
+        rows.append({**row,'session_saved':saved,'readiness':readiness,'last_task_id':last.get('id'),'error_code':last.get('error_code'),'health':health[source['id']]})
     return rows
 
 
