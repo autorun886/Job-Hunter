@@ -134,7 +134,7 @@ class BossTests(unittest.TestCase):
     def test_web_session_collects_script_cookie_and_closes_browser(self):
         import asyncio
         self.tasks.active['boss']={'login':True,'cancel':threading.Event()}
-        page=MagicMock(goto=AsyncMock())
+        page=MagicMock(goto=AsyncMock(return_value=MagicMock(status=200)),url='https://www.zhipin.com/web/geek/jobs')
         context=MagicMock(add_cookies=AsyncMock(),new_page=AsyncMock(return_value=page),
                           cookies=AsyncMock(return_value=[{'name':'wt2','value':'fixture'},{'name':'__zp_stoken__','value':'script-token'}]))
         browser=MagicMock(new_context=AsyncMock(return_value=context),close=AsyncMock())
@@ -150,6 +150,18 @@ class BossTests(unittest.TestCase):
         with patch.object(self.boss,'qr_login',AsyncMock(side_effect=AuthRequired('网页会话未补全'))):
             with self.assertRaises(AuthRequired):self.boss.login(lambda:True)
         self.assertEqual(cookie_values(self.tasks.sessions.load('boss')),{'wt2':'fixture-session'})
+
+    def test_debug_response_does_not_log_secrets(self):
+        import asyncio
+        import httpx
+        response=httpx.Response(200,json={'code':0,'message':'secret-message','qrId':'secret-qr'},
+                                headers={'set-cookie':'wt2=secret-cookie; Path=/'},
+                                request=httpx.Request('GET','https://www.zhipin.com/test?token=secret-query#secret-fragment'))
+        asyncio.run(self.boss.debug_response(response))
+        content=(self.store.directory/'logs'/'boss-login-debug.log').read_text(encoding='utf-8')
+        self.assertIn('wt2',content)
+        self.assertIn('http_response',content)
+        self.assertNotIn('secret-',content)
 
     def test_worker_and_native_cache_use_cli_transport(self):
         with self.client(),patch('src.tasks.browser_launch') as browser:

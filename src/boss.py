@@ -6,9 +6,12 @@ QR helpers are isolated here because upstream has no public callback-based QR in
 import asyncio
 import base64
 import json
+import logging
+from logging.handlers import RotatingFileHandler
 import time
+import threading
 from contextlib import contextmanager
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 from .adapters.base import AuthRequired, CollectionStopped, RateLimited
 from .domain import BUSINESS_UNITS, COMPANY_ALIASES
@@ -63,6 +66,36 @@ def api_errors():
 class BossIntegration:
     def __init__(self,store,tasks):
         self.store,self.tasks=store,tasks
+        self._debug_lock=threading.Lock()
+
+    def debug(self,event,**fields):
+        """Only call with explicit metadata, never raw responses or exception text."""
+        with self._debug_lock:
+            directory=self.store.directory/'logs'
+            directory.mkdir(parents=True,exist_ok=True)
+            handler=RotatingFileHandler(directory/'boss-login-debug.log',maxBytes=2_000_000,backupCount=2,encoding='utf-8')
+            handler.setFormatter(logging.Formatter('%(asctime)s %(message)s'))
+            try:
+                handler.handle(logging.LogRecord('boss-login',logging.INFO,'',0,json.dumps({'event':event,**fields},ensure_ascii=False),(),None))
+            finally:handler.close()
+
+    @staticmethod
+    def debug_url(url):
+        parts=urlsplit(str(url))
+        # Query and fragment contain QR IDs and security tokens.
+        return parts.scheme+'://'+parts.netloc+parts.path
+
+    async def debug_response(self,response):
+        code=None
+        if 'json' in response.headers.get('content-type',''):
+            await response.aread()
+            try:
+                payload=response.json()
+                candidate=payload.get('code') if isinstance(payload,dict) else None
+                if isinstance(candidate,(int,bool)):code=candidate
+            except ValueError:pass
+        self.debug('http_response',url=self.debug_url(response.url),status=response.status_code,
+                   api_code=code,cookie_names=sorted(response.cookies.keys()))
 
     @contextmanager
     def client(self,state=None):
@@ -77,10 +110,15 @@ class BossIntegration:
         self.tasks.sessions.save('boss',{'transport':'boss-cli','cookies':dict(credential.cookies)})
 
     def verify(self,credential):
+        self.debug('verify_start',cookie_names=sorted(credential.cookies))
         with self.client({'cookies':credential.cookies}) as client:
-            data=client.search_jobs('招聘',city='100010000',page_size=1)
+            try:data=client.search_jobs('招聘',city='100010000',page_size=1)
+            except Exception as exc:
+                self.debug('verify_failed',error_type=type(exc).__name__,api_code=getattr(exc,'code',None))
+                raise
             if not isinstance(data,dict) or not isinstance(data.get('jobList'),list):
                 raise RuntimeError('BOSS 搜索接口字段已变化，登录态尚未确认')
+            self.debug('verify_success',sample_count=len(data['jobList']))
 
     def login_status(self):
         with self.tasks.lock:
@@ -89,6 +127,15 @@ class BossIntegration:
                     'qr_image':task.get('qr_image','') if not task.get('cancel',self.tasks.stop).is_set() else ''}
 
     def login(self,enabled,import_existing=False):
+        self.debug('login_start',mode='import' if import_existing else 'qr')
+        try:
+            self._login(enabled,import_existing)
+        except Exception as exc:
+            self.debug('login_failed',error_type=type(exc).__name__,api_code=getattr(exc,'code',None))
+            raise
+        else:self.debug('login_saved')
+
+    def _login(self,enabled,import_existing=False):
         from boss_cli.auth import Credential, CREDENTIAL_FILE
         if not enabled():raise CollectionStopped('BOSS 登录已取消')
         if import_existing:
@@ -112,8 +159,10 @@ class BossIntegration:
         from boss_cli.auth import _get_qr_session, _wait_for_scan, _wait_for_confirm
         from boss_cli.constants import BASE_URL, HEADERS, QR_CODE_URL
         if not enabled():raise CollectionStopped('BOSS 登录已取消')
-        async with httpx.AsyncClient(base_url=BASE_URL,headers=HEADERS,follow_redirects=True,timeout=20) as client:
+        async with httpx.AsyncClient(base_url=BASE_URL,headers=HEADERS,follow_redirects=True,timeout=20,
+                                     event_hooks={'response':[self.debug_response]}) as client:
             session=await _get_qr_session(client)
+            self.debug('qr_session_ready')
             if not enabled():raise CollectionStopped('BOSS 登录已取消')
             image=await client.get(QR_CODE_URL,params={'content':session['qrId']})
             image.raise_for_status()
@@ -123,6 +172,7 @@ class BossIntegration:
             with self.tasks.lock:
                 self.tasks.active['boss'].update(qr_image=f'data:{mime};base64,'+base64.b64encode(image.content).decode(),login_phase='scan')
             self.store.set_source('boss','waiting_login','请使用 BOSS直聘 APP 扫码，并在手机上确认；完成后自动验证搜索')
+            self.debug('qr_ready',image_type=mime)
             deadline=time.monotonic()+240
             for helper,phase in [(_wait_for_scan,'confirm'),(_wait_for_confirm,'verifying')]:
                 while time.monotonic()<deadline:
@@ -131,18 +181,22 @@ class BossIntegration:
                     await asyncio.sleep(1)
                 else:raise AuthRequired('BOSS 二维码已过期，请重新发起扫码登录')
                 with self.tasks.lock:self.tasks.active['boss']['login_phase']=phase
+                self.debug('qr_phase',phase=phase,cookie_names=sorted(client.cookies.keys()))
             if not enabled():raise CollectionStopped('BOSS 登录已取消')
             return await self.dispatch_login(client,session['qrId'],enabled)
 
     async def dispatch_login(self,client,qr_id,enabled):
         from boss_cli.auth import _dispatch_login, Credential
+        self.debug('dispatch_start')
         try:
             credential=await _dispatch_login(client,qr_id)
         except RuntimeError as exc:
             # Upstream leaves the confirmed cookies in the HTTP jar before raising.
             if '__zp_stoken__' not in str(exc):raise
+            self.debug('dispatch_missing_stoken')
             credential=Credential({c.name:c.value for c in client.cookies.jar
                                    if c.domain.lstrip('.')=='zhipin.com' or c.domain.endswith('.zhipin.com')})
+        self.debug('dispatch_cookies',cookie_names=sorted(credential.cookies),missing=credential.missing_required_cookies)
         if not enabled():raise CollectionStopped('BOSS 登录已取消')
         if not credential.cookies.get('__zp_stoken__'):
             credential=await self.complete_web_session(credential,enabled)
@@ -160,6 +214,7 @@ class BossIntegration:
             self.tasks.active['boss'].update(login_phase='hydrating',qr_image='')
         self.store.set_source('boss','waiting_login','手机已确认，正在补全网页会话，请稍候')
         acquired=False
+        self.debug('hydrate_start',cookie_names=sorted(credential.cookies))
         try:
             while not self.tasks.browser_slots.acquire(blocking=False):
                 if not enabled():raise CollectionStopped('BOSS 登录已取消')
@@ -170,8 +225,11 @@ class BossIntegration:
                 for options in ({'channel':'msedge'},{'channel':'chrome'},{}):
                     try:
                         browser=await p.chromium.launch(headless=True,**options)
+                        self.debug('browser_started',channel=options.get('channel','chromium'))
                         break
-                    except Exception:continue
+                    except Exception as exc:
+                        self.debug('browser_launch_failed',channel=options.get('channel','chromium'),error_type=type(exc).__name__)
+                        continue
                 if browser is None:raise AuthRequired('网页会话补全需要浏览器，请安装 Chromium 或导入 boss-cli 登录态')
                 try:
                     options=browser_context_options()
@@ -180,15 +238,28 @@ class BossIntegration:
                     await context.add_cookies([{'name':k,'value':v,'domain':'.zhipin.com','path':'/','secure':True}
                                               for k,v in credential.cookies.items()])
                     page=await context.new_page()
-                    try:await page.goto('https://www.zhipin.com/web/geek/jobs',wait_until='domcontentloaded',timeout=20000)
-                    except BrowserTimeout:pass
+                    page.on('framenavigated',lambda frame:self.debug('browser_navigation',url=self.debug_url(frame.url)) if frame==page.main_frame else None)
+                    page.on('pageerror',lambda error:self.debug('browser_script_error',error_type=type(error).__name__))
+                    page.on('requestfailed',lambda request:self.debug('browser_request_failed',url=self.debug_url(request.url)))
+                    try:
+                        response=await page.goto('https://www.zhipin.com/web/geek/jobs',wait_until='domcontentloaded',timeout=20000)
+                        self.debug('browser_loaded',status=response.status if response else None,url=self.debug_url(page.url))
+                    except BrowserTimeout:self.debug('browser_navigation_timeout',url=self.debug_url(page.url))
                     deadline=time.monotonic()+25
+                    previous=None
                     while time.monotonic()<deadline:
                         if not enabled():raise CollectionStopped('BOSS 登录已取消')
                         values={c['name']:c['value'] for c in await context.cookies('https://www.zhipin.com/')}
+                        names=sorted(values)
+                        if names!=previous:
+                            self.debug('browser_cookies',cookie_names=names)
+                            previous=names
                         if values.get('__zp_stoken__'):return Credential(values)
                         await asyncio.sleep(.5)
-                finally:await browser.close()
+                    self.debug('hydrate_timeout',url=self.debug_url(page.url))
+                finally:
+                    await browser.close()
+                    self.debug('browser_closed')
         finally:
             if acquired:self.tasks.browser_slots.release()
         raise AuthRequired('手机确认成功，但网页会话未补全。请在浏览器登录 BOSS 后运行 boss login，再导入登录态')
