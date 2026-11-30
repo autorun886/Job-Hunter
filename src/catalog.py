@@ -44,9 +44,7 @@ SOURCES = [
     {"id": "taotian", "name": "淘天集团官网", "url": "https://talent.taotian.com/off-campus/position-list", "companies": ["阿里巴巴", "淘天集团"], "company": "淘天集团", "adapter": "alibaba", "login": False},
     {"id": "tongyi", "name": "阿里通义官网", "url": "https://careers-tongyi.alibaba.com/off-campus/position-list", "companies": ["阿里巴巴", "阿里通义实验室"], "company": "阿里通义实验室", "adapter": "alibaba", "login": False},
     {"id": "aidc", "name": "阿里国际官网", "url": "https://aidc-jobs.alibaba.com/zh/off-campus/position-list", "companies": ["阿里巴巴", "阿里国际数字商业"], "company": "阿里国际数字商业", "adapter": "alibaba", "login": False},
-    {"id": "baidu", "name": "百度官网（入口待确认）", "url": "https://talent.baidu.com/jobs/social", "companies": ["百度", "百度智能云", "百度文心"], "company": "百度", "adapter": None, "login": False},
     {"id": "boss", "name": "BOSS直聘", "url": "https://www.zhipin.com/", "companies": [], "adapter": "boss", "login": True, "transport":"boss-cli"},
-    {"id": "liepin", "name": "猎聘", "url": "https://www.liepin.com/", "companies": [], "adapter": None, "login": True},
 ]
 
 DEFAULTS = {"companies": ["DeepSeek", "字节跳动"], "sources": ["deepseek", "bytedance"], "query": "", "city": "", "rules": [], "mode": "all", "interval_minutes": 360, "auto_refresh": True, "collection_keywords": [],'preset':'','match_categories':[],'exclude_ignored':True,'only_new':False,'since':'','workflow_status':'','query_mode':'smart','sort':'relevance'}

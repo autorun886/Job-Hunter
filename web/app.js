@@ -301,7 +301,7 @@ function retrievalMarkup(source){
 }
 function bossLoginMarkup(source){
   if(source.id!=='boss')return '';
-  const login=source.login_detail||{},phase={scan:'请用 BOSS直聘 APP 扫码',confirm:'已扫码，请在手机上确认',verifying:'正在验证搜索接口'}[login.phase]||'正在获取二维码';
+  const login=source.login_detail||{},phase={scan:'请用 BOSS直聘 APP 扫码',confirm:'已扫码，请在手机上确认',hydrating:'手机已确认，正在补全网页会话',verifying:'正在验证搜索接口'}[login.phase]||'正在获取二维码';
   return `<section class="boss-login"><p class="muted">通过 boss-cli 接口搜索，无需打开 BOSS 首页。扫码后自动验证；也可先在终端运行 boss login，再导入登录态。</p>${login.active?`<p role="status">${phase}</p>${login.qr_image&&/^data:image\/(?:png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(login.qr_image)?`<img class="boss-qr" src="${login.qr_image}" alt="BOSS直聘 APP 登录二维码" width="180" height="180">`:''}`:''}<button class="outline" data-action="boss-import" data-id="boss" ${login.active?'disabled':''}>导入 boss-cli 登录态</button></section>`;
 }
 function renderSources() {

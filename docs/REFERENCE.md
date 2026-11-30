@@ -46,7 +46,6 @@ python server.py --port 8766 --data data-personal
 | DeepSeek 官网 | 提取官方公开职位列表、投递链接；逐条尝试补充职位描述 |
 | 字节跳动官网 | 提取公开列表、标题、地点、类别和列表中职位描述；每轮最多10页 |
 | BOSS直聘 | 人工登录、会话核验与复用、按所选公司关键词查询可见列表，每家公司最多10页；公司名称需与目录精确匹配 |
-| 猎聘 | 可选目录入口，适配器待接入，不启动采集 |
 | 其余公司官网 | 公司目录已收录，需逐个增加来源适配器 |
 
 公开页面结构可能变化。BOSS 的实际扫码与会话复用需要账号持有人完成端到端验证；账号标识选择器集中在 `src/adapters/`。部分来源仅有列表字段，描述缺失会明确显示，描述包含规则对此不会命中。
@@ -116,7 +115,7 @@ python client.py search --preset reverse --companies 字节跳动 --sources byte
 先检查计划、再采集或恢复查询：
 
 ```powershell
-python client.py plan --preset reverse --companies ByteDance --sources 字节跳动官网 BOSS直聘 猎聘
+python client.py plan --preset reverse --companies ByteDance --sources 字节跳动官网 BOSS直聘
 python client.py search --preset reverse --companies ByteDance --sources 字节跳动官网 --collect --retry-failed --keywords 逆向 --wait 30
 python client.py task 6 --wait 0
 ```

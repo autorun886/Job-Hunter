@@ -57,7 +57,8 @@ class SourceHealthTests(unittest.TestCase):
         self.assertTrue(self.health.snapshot()['apple']['stale'])
 
     def test_unimplemented_and_missing_session_do_not_launch_browser(self):
-        for sid,expected in [('baidu','unsupported'),('boss','login_required')]:
+        self.assertFalse(any(s['id'] in {'baidu','liepin'} or not s['adapter'] for s in SOURCES))
+        for sid,expected in [('boss','login_required')]:
             source=next(s for s in SOURCES if s['id']==sid)
             with patch('src.source_health.browser_launch') as launch:
                 self.assertEqual(self.health.probe(source,{})[0],expected);launch.assert_not_called()

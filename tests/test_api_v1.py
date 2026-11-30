@@ -206,7 +206,7 @@ class ExternalAPITests(unittest.TestCase):
             self.assertEqual(error.exception.status,status)
         with self.assertRaises(JobHunterError) as error:
             self.client.collect(companies=['字节跳动'],sources=['liepin'])
-        self.assertEqual(error.exception.payload['error']['code'],'SOURCE_NOT_IMPLEMENTED')
+        self.assertEqual(error.exception.status,400)
 
     def test_async_tasks_are_scoped_persistent_and_reused(self):
         entered,release = threading.Event(),threading.Event()
@@ -251,11 +251,11 @@ class ExternalAPITests(unittest.TestCase):
 
     def test_search_plan_reports_login_and_unimplemented_without_collecting(self):
         before=self.store.settings()
-        result=self.client.request('/search/plan',{'companies':['ByteDance'],'sources':['字节跳动官网','BOSS直聘','猎聘'],'preset':'reverse'})
+        result=self.client.request('/search/plan',{'companies':['ByteDance'],'sources':['字节跳动官网','BOSS直聘'],'preset':'reverse'})
         states={s['id']:s['readiness'] for s in result['sources']}
         self.assertEqual(states['bytedance'],'ready')
         self.assertEqual(states['boss'],'login_required')
-        self.assertEqual(states['liepin'],'not_implemented')
+        self.assertNotIn('liepin',states)
         self.assertEqual(result['collection_request']['sources'],['bytedance'])
         self.assertEqual(result['collection_request']['collection_keywords'],['逆向','二进制','客户端安全'])
         with self.store.connect() as db:
@@ -287,14 +287,14 @@ class ExternalAPITests(unittest.TestCase):
         run=self.store.begin_run('bytedance')
         self.store.finish_run(run,'error','fixture network failure',error_code='NETWORK_ACCESS_DENIED')
         self.store.set_source('bytedance','error','fixture network failure')
-        argv=['client.py','search','--url',self.base,'--preset','reverse','--companies','ByteDance','--sources','字节跳动官网','BOSS直聘','猎聘','--collect','--wait','0']
+        argv=['client.py','search','--url',self.base,'--preset','reverse','--companies','ByteDance','--sources','字节跳动官网','BOSS直聘','--collect','--wait','0']
         stream=io.StringIO()
         with patch.dict(os.environ,{'JOB_HUNTER_API_TOKEN':'external-test-token'}), patch.object(sys,'argv',argv),contextlib.redirect_stdout(stream):
             code=client_main()
         result=json.loads(stream.getvalue())
         self.assertEqual(code,2)
         self.assertEqual(result['search_status'],'no_data')
-        self.assertEqual(len(result['collection_skipped']),3)
+        self.assertEqual(len(result['collection_skipped']),2)
         self.assertEqual(result['collection_tasks'],[])
         with self.store.connect() as db:
             self.assertEqual(db.execute('SELECT count(*) FROM runs').fetchone()[0],1)

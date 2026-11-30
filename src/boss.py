@@ -101,13 +101,15 @@ class BossIntegration:
         else:
             with api_errors():credential=asyncio.run(self.qr_login(enabled))
         if not enabled():raise CollectionStopped('BOSS 登录已取消')
+        with self.tasks.lock:
+            if 'boss' in self.tasks.active:self.tasks.active['boss'].update(login_phase='verifying',qr_image='')
         self.verify(credential)
         if not enabled():raise CollectionStopped('BOSS 登录已取消')
         self.save(credential)
 
     async def qr_login(self,enabled):
         import httpx
-        from boss_cli.auth import _get_qr_session, _wait_for_scan, _wait_for_confirm, _dispatch_login
+        from boss_cli.auth import _get_qr_session, _wait_for_scan, _wait_for_confirm
         from boss_cli.constants import BASE_URL, HEADERS, QR_CODE_URL
         if not enabled():raise CollectionStopped('BOSS 登录已取消')
         async with httpx.AsyncClient(base_url=BASE_URL,headers=HEADERS,follow_redirects=True,timeout=20) as client:
@@ -130,7 +132,66 @@ class BossIntegration:
                 else:raise AuthRequired('BOSS 二维码已过期，请重新发起扫码登录')
                 with self.tasks.lock:self.tasks.active['boss']['login_phase']=phase
             if not enabled():raise CollectionStopped('BOSS 登录已取消')
-            return await _dispatch_login(client,session['qrId'])
+            return await self.dispatch_login(client,session['qrId'],enabled)
+
+    async def dispatch_login(self,client,qr_id,enabled):
+        from boss_cli.auth import _dispatch_login, Credential
+        try:
+            credential=await _dispatch_login(client,qr_id)
+        except RuntimeError as exc:
+            # Upstream leaves the confirmed cookies in the HTTP jar before raising.
+            if '__zp_stoken__' not in str(exc):raise
+            credential=Credential({c.name:c.value for c in client.cookies.jar
+                                   if c.domain.lstrip('.')=='zhipin.com' or c.domain.endswith('.zhipin.com')})
+        if not enabled():raise CollectionStopped('BOSS 登录已取消')
+        if not credential.cookies.get('__zp_stoken__'):
+            credential=await self.complete_web_session(credential,enabled)
+        return credential
+
+    async def complete_web_session(self,credential,enabled):
+        from playwright.async_api import async_playwright, TimeoutError as BrowserTimeout
+        from boss_cli.auth import Credential
+        from boss_cli.constants import HEADERS
+        from .adapters.base import browser_context_options
+        if not enabled():raise CollectionStopped('BOSS 登录已取消')
+        if not any(credential.cookies.get(k) for k in ('wt2','zp_at')):
+            raise AuthRequired('扫码未取得账号会话，请重新扫码')
+        with self.tasks.lock:
+            self.tasks.active['boss'].update(login_phase='hydrating',qr_image='')
+        self.store.set_source('boss','waiting_login','手机已确认，正在补全网页会话，请稍候')
+        acquired=False
+        try:
+            while not self.tasks.browser_slots.acquire(blocking=False):
+                if not enabled():raise CollectionStopped('BOSS 登录已取消')
+                await asyncio.sleep(.2)
+            acquired=True
+            async with async_playwright() as p:
+                browser=None
+                for options in ({'channel':'msedge'},{'channel':'chrome'},{}):
+                    try:
+                        browser=await p.chromium.launch(headless=True,**options)
+                        break
+                    except Exception:continue
+                if browser is None:raise AuthRequired('网页会话补全需要浏览器，请安装 Chromium 或导入 boss-cli 登录态')
+                try:
+                    options=browser_context_options()
+                    options['user_agent']=HEADERS.get('User-Agent',HEADERS.get('user-agent','Mozilla/5.0'))
+                    context=await browser.new_context(**options)
+                    await context.add_cookies([{'name':k,'value':v,'domain':'.zhipin.com','path':'/','secure':True}
+                                              for k,v in credential.cookies.items()])
+                    page=await context.new_page()
+                    try:await page.goto('https://www.zhipin.com/web/geek/jobs',wait_until='domcontentloaded',timeout=20000)
+                    except BrowserTimeout:pass
+                    deadline=time.monotonic()+25
+                    while time.monotonic()<deadline:
+                        if not enabled():raise CollectionStopped('BOSS 登录已取消')
+                        values={c['name']:c['value'] for c in await context.cookies('https://www.zhipin.com/')}
+                        if values.get('__zp_stoken__'):return Credential(values)
+                        await asyncio.sleep(.5)
+                finally:await browser.close()
+        finally:
+            if acquired:self.tasks.browser_slots.release()
+        raise AuthRequired('手机确认成功，但网页会话未补全。请在浏览器登录 BOSS 后运行 boss login，再导入登录态')
 
     def collect(self,config,enabled,on_batch=None,probe=False):
         terms=config.get('collection_keywords') or ([config['query']] if config.get('query') else [])

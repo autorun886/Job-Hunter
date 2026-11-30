@@ -77,6 +77,17 @@ class Store:
             ''')
             db.execute("UPDATE sources SET status='idle', message='上次任务已中断，可重新刷新' WHERE status IN ('running','waiting_login')")
             db.execute("UPDATE runs SET status='interrupted', ended=? WHERE ended IS NULL", (now(),))
+            # Retired placeholders must not invalidate existing settings or saved searches.
+            for table,column,key in [('settings','value','id'),('search_plans','filters','id')]:
+                for row in db.execute(f'SELECT {key},{column} FROM {table}').fetchall():
+                    config=json.loads(row[column])
+                    changed=False
+                    for field in ('sources','platform_sources','disabled_sources'):
+                        if isinstance(config.get(field),list):
+                            clean=[sid for sid in config[field] if sid not in {'liepin','baidu','猎聘','百度官网（入口待确认）'}]
+                            changed=changed or clean!=config[field]
+                            config[field]=clean
+                    if changed:db.execute(f'UPDATE {table} SET {column}=? WHERE {key}=?',(json.dumps(config),row[key]))
 
     @contextmanager
     def connect(self):

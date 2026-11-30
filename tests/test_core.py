@@ -21,6 +21,16 @@ def posting(**changes):
 
 
 class CoreTests(unittest.TestCase):
+    def test_retired_sources_migrate_settings_and_saved_searches(self):
+        config={**DEFAULTS,'sources':['boss','liepin','baidu'],'platform_sources':['boss','liepin'],'disabled_sources':['baidu']}
+        self.store.save_settings(config)
+        self.store.save_plan('saved',config)
+        reopened=Store(self.directory.name)
+        for value in [reopened.settings(),reopened.plans()[0]['filters']]:
+            self.assertEqual(value['sources'],['boss'])
+            self.assertEqual(value['platform_sources'],['boss'])
+            self.assertEqual(value['disabled_sources'],[])
+
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
         self.store = Store(self.directory.name)
@@ -91,7 +101,7 @@ class CoreTests(unittest.TestCase):
         self.store.save_settings({**DEFAULTS, "sources": ["boss"]})
         self.store.set_source("boss", "needs_login", "重新认证")
         self.assertEqual(tasks.refresh(), [])
-        with self.assertRaisesRegex(ValueError, "待接入"):
+        with self.assertRaisesRegex(ValueError, "未知来源"):
             tasks.queue("liepin")
         with tasks.lock:
             tasks.active["boss"] = {"finish": threading.Event(), "cancel": threading.Event()}

@@ -102,16 +102,54 @@ class BossTests(unittest.TestCase):
              patch('boss_cli.auth._get_qr_session',AsyncMock(return_value={'qrId':'fixture-qr'})), \
              patch('boss_cli.auth._wait_for_scan',AsyncMock(return_value=True)), \
              patch('boss_cli.auth._wait_for_confirm',AsyncMock(return_value=True)), \
-             patch('boss_cli.auth._dispatch_login',AsyncMock(return_value=Credential({'wt2':'new-fixture'}))), \
+             patch('boss_cli.auth._dispatch_login',AsyncMock(return_value=Credential({'wt2':'new-fixture','__zp_stoken__':'fixture-token'}))), \
              patch('boss_cli.auth.save_credential') as save_global,patch.object(self.boss,'verify'):
             self.boss.login(lambda:True)
         save_global.assert_not_called()
-        self.assertTrue(self.boss.login_status()['qr_image'].startswith('data:image/png;base64,'))
-        self.assertEqual(cookie_values(self.tasks.sessions.load('boss')),{'wt2':'new-fixture'})
+        self.assertEqual(self.boss.login_status()['qr_image'],'')
+        self.assertEqual(self.boss.login_status()['phase'],'verifying')
+        self.assertEqual(cookie_values(self.tasks.sessions.load('boss')),{'wt2':'new-fixture','__zp_stoken__':'fixture-token'})
 
     def test_cancel_prevents_network_and_login_save(self):
         with self.client(),self.assertRaises(CollectionStopped):self.boss.collect(self.config,lambda:False)
         self.sdk.search_jobs.assert_not_called()
+
+    def test_dispatch_missing_stoken_completes_web_session(self):
+        import asyncio
+        import httpx
+        http=MagicMock(cookies=httpx.Cookies({'wt2':'fixture','zp_at':'fixture','wbg':'fixture'}))
+        completed=Credential({**dict(http.cookies),'__zp_stoken__':'fixture-token'})
+        with patch('boss_cli.auth._dispatch_login',AsyncMock(side_effect=RuntimeError('缺少关键 Cookie: __zp_stoken__'))), \
+             patch.object(self.boss,'complete_web_session',AsyncMock(return_value=completed)) as hydrate:
+            result=asyncio.run(self.boss.dispatch_login(http,'fixture-qr',lambda:True))
+        self.assertIs(result,completed)
+        hydrate.assert_awaited_once()
+
+    def test_dispatch_does_not_swallow_unrelated_errors(self):
+        import asyncio
+        with patch('boss_cli.auth._dispatch_login',AsyncMock(side_effect=RuntimeError('dispatcher unavailable'))):
+            with self.assertRaisesRegex(RuntimeError,'dispatcher unavailable'):
+                asyncio.run(self.boss.dispatch_login(MagicMock(),'fixture',lambda:True))
+
+    def test_web_session_collects_script_cookie_and_closes_browser(self):
+        import asyncio
+        self.tasks.active['boss']={'login':True,'cancel':threading.Event()}
+        page=MagicMock(goto=AsyncMock())
+        context=MagicMock(add_cookies=AsyncMock(),new_page=AsyncMock(return_value=page),
+                          cookies=AsyncMock(return_value=[{'name':'wt2','value':'fixture'},{'name':'__zp_stoken__','value':'script-token'}]))
+        browser=MagicMock(new_context=AsyncMock(return_value=context),close=AsyncMock())
+        p=MagicMock()
+        p.chromium.launch=AsyncMock(return_value=browser)
+        manager=MagicMock(__aenter__=AsyncMock(return_value=p),__aexit__=AsyncMock(return_value=None))
+        with patch('playwright.async_api.async_playwright',return_value=manager):
+            result=asyncio.run(self.boss.complete_web_session(Credential({'wt2':'fixture'}),lambda:True))
+        self.assertEqual(result.cookies['__zp_stoken__'],'script-token')
+        browser.close.assert_awaited_once()
+
+    def test_failed_session_completion_does_not_save_credentials(self):
+        with patch.object(self.boss,'qr_login',AsyncMock(side_effect=AuthRequired('网页会话未补全'))):
+            with self.assertRaises(AuthRequired):self.boss.login(lambda:True)
+        self.assertEqual(cookie_values(self.tasks.sessions.load('boss')),{'wt2':'fixture-session'})
 
     def test_worker_and_native_cache_use_cli_transport(self):
         with self.client(),patch('src.tasks.browser_launch') as browser:

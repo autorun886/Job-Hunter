@@ -1,6 +1,6 @@
 # 来源接入与扩展指南
 
-当前有 56 个官方职位来源，另有 BOSS 采集适配器、待接入的猎聘和百度入口。公司目录与来源独立：目录中的其他公司仍需增加适配器。原计划的后续重点包括拼多多、宇树等独立招聘系统，以及百度入口问题的确认。
+当前有 56 个官方职位来源，另有 BOSS 采集适配器。未接入的猎聘、百度已从渠道列表移除。公司目录与来源独立：目录中的其他公司仍需增加适配器。后续重点包括拼多多、宇树等独立招聘系统，以及百度入口问题的确认。
 
 ## 已注册来源
 
@@ -62,9 +62,7 @@
 | `xiaomi-intern` | [小米实习](https://hr.xiaomi.com/website/opportunities.html) | xiaomi | 小米 / 小米汽车 |
 | `xiaohongshu` | [小红书社招](https://job.xiaohongshu.com/social/position) | xiaohongshu | 小红书 |
 | `xiaohongshu-campus-2027` | [小红书 2027 秋招](https://job.xiaohongshu.com/campus/position) | xiaohongshu | 小红书，2027 秋招项目 |
-| `baidu` | [百度官网（入口待确认）](https://talent.baidu.com/jobs/social) | 待接入 | 百度 / 百度智能云 / 百度文心 |
 | `boss` | [BOSS直聘](https://www.zhipin.com/) | boss | 所选公司 |
-| `liepin` | [猎聘](https://www.liepin.com/) | 待接入 | 所选公司 |
 
 ## 采集能力与限制
 
